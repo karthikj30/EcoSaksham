@@ -13,9 +13,17 @@
     <div class="d-flex gap-2 flex-wrap">
       <form method="POST" action="/impact/generate" class="d-inline">
         <button type="submit" class="btn btn-warning fw-semibold">
-          <i class="bi bi-file-earmark-bar-graph-fill me-1"></i>Generate Impact Report
+          <i class="bi bi-file-earmark-bar-graph-fill me-1"></i><span data-i18n="btn.generate_report">Generate Impact Report</span>
         </button>
       </form>
+      <a href="/report/download?period=daily" class="btn btn-light fw-semibold" target="_blank">
+        <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>
+        <span data-i18n="btn.download_daily">⬇ Daily Report (PDF)</span>
+      </a>
+      <a href="/report/download?period=weekly" class="btn btn-light fw-semibold" target="_blank">
+        <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>
+        <span data-i18n="btn.download_weekly">⬇ Weekly Report (PDF)</span>
+      </a>
       <button class="btn btn-outline-light" data-bs-toggle="modal" data-bs-target="#ngoMeetingModal">
         <i class="bi bi-calendar-plus me-1"></i>Schedule Meeting
       </button>

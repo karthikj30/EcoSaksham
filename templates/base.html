@@ -56,30 +56,56 @@
         {% if session.role == 'resident' %}
           <li class="nav-item">
             <a class="nav-link nav-pill-link {% if request.endpoint=='index' %}active{% endif %}" href="/dashboard">
-              <i class="bi bi-speedometer2 me-1"></i>Dashboard
+              <i class="bi bi-speedometer2 me-1"></i><span data-i18n="nav.dashboard">Dashboard</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-pill-link {% if request.endpoint=='chat' %}active{% endif %}" href="/chat">
+              <i class="bi bi-chat-dots-fill me-1"></i><span data-i18n="nav.community_chat">Community Chat</span>
             </a>
           </li>
         {% elif session.role == 'bmc' %}
           <li class="nav-item">
             <a class="nav-link nav-pill-link {% if request.endpoint=='bmc_dashboard' %}active{% endif %}" href="/bmc">
-              <i class="bi bi-clipboard2-check me-1"></i>BMC Portal
+              <i class="bi bi-clipboard2-check me-1"></i><span data-i18n="nav.bmc_portal">BMC Portal</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-pill-link {% if request.endpoint=='chat' %}active{% endif %}" href="/chat">
+              <i class="bi bi-chat-dots-fill me-1"></i><span data-i18n="nav.community_chat">Community Chat</span>
             </a>
           </li>
         {% elif session.role == 'ngo' %}
           <li class="nav-item">
             <a class="nav-link nav-pill-link {% if request.endpoint=='ngo_dashboard' %}active{% endif %}" href="/ngo">
-              <i class="bi bi-graph-up me-1"></i>NGO Portal
+              <i class="bi bi-graph-up me-1"></i><span data-i18n="nav.ngo_portal">NGO Portal</span>
             </a>
           </li>
           <li class="nav-item">
             <a class="nav-link nav-pill-link {% if request.endpoint=='bmc_dashboard' %}active{% endif %}" href="/bmc">
-              <i class="bi bi-eye me-1"></i>View BMC
+              <i class="bi bi-eye me-1"></i><span data-i18n="nav.view_bmc">View BMC</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-pill-link {% if request.endpoint=='chat' %}active{% endif %}" href="/chat">
+              <i class="bi bi-chat-dots-fill me-1"></i><span data-i18n="nav.community_chat">Community Chat</span>
             </a>
           </li>
         {% endif %}
       </ul>
 
       <ul class="navbar-nav align-items-center gap-2">
+        <!-- Language Switcher -->
+        <li class="nav-item">
+          <div class="d-flex align-items-center gap-1 lang-switcher">
+            <button class="btn btn-sm lang-btn px-2 py-1 rounded-pill" data-lang="en" title="English"
+                    style="font-size:0.75rem;font-weight:600">EN</button>
+            <button class="btn btn-sm lang-btn px-2 py-1 rounded-pill" data-lang="hi" title="हिंदी"
+                    style="font-size:0.75rem;font-weight:600">HI</button>
+            <button class="btn btn-sm lang-btn px-2 py-1 rounded-pill" data-lang="mr" title="मराठी"
+                    style="font-size:0.75rem;font-weight:600">MR</button>
+          </div>
+        </li>
         {% if session.user_id %}
           <!-- Notification Bell (desktop) -->
           <li class="nav-item d-none d-lg-block">
@@ -119,12 +145,12 @@
               <li><a class="dropdown-item small py-2" href="/ngo"><i class="bi bi-graph-up me-2 text-purple"></i>NGO Portal</a></li>
               {% endif %}
               <li><hr class="dropdown-divider my-1"></li>
-              <li><a class="dropdown-item small py-2 text-danger" href="/logout"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</a></li>
+              <li><a class="dropdown-item small py-2 text-danger" href="/logout"><i class="bi bi-box-arrow-right me-2"></i><span data-i18n="nav.sign_out">Sign Out</span></a></li>
             </ul>
           </li>
         {% else %}
-          <li class="nav-item"><a class="btn btn-outline-light btn-sm px-3 rounded-pill" href="/login">Sign In</a></li>
-          <li class="nav-item"><a class="btn btn-warning btn-sm px-3 rounded-pill fw-semibold" href="/register">Get Started</a></li>
+          <li class="nav-item"><a class="btn btn-outline-light btn-sm px-3 rounded-pill" href="/login" data-i18n="nav.sign_in">Sign In</a></li>
+          <li class="nav-item"><a class="btn btn-warning btn-sm px-3 rounded-pill fw-semibold" href="/register" data-i18n="nav.get_started">Get Started</a></li>
         {% endif %}
       </ul>
     </div>
@@ -156,40 +182,49 @@
 <nav class="mobile-bottom-nav d-lg-none">
   {% if session.role == 'resident' %}
   <a href="/dashboard" class="{% if request.endpoint=='index' %}active{% endif %}">
-    <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+    <i class="bi bi-speedometer2"></i><span data-i18n="nav.dashboard">Dashboard</span>
+  </a>
+  <a href="/chat" class="{% if request.endpoint=='chat' %}active{% endif %}">
+    <i class="bi bi-chat-dots-fill"></i><span data-i18n="nav.community_chat">Chat</span>
   </a>
   <a href="#" data-bs-toggle="modal" data-bs-target="#complaintModal" class="add-btn-mobile">
     <div class="add-circle"><i class="bi bi-plus-lg"></i></div>
   </a>
   <a href="#" data-bs-toggle="offcanvas" data-bs-target="#notifPanel" class="position-relative">
-    <i class="bi bi-bell-fill"></i><span>Alerts</span>
+    <i class="bi bi-bell-fill"></i><span data-i18n="nav.notifications">Alerts</span>
     {% if unread|default(0) > 0 %}
     <span class="mob-badge">{{ unread|default(0) }}</span>
     {% endif %}
   </a>
   {% elif session.role == 'bmc' %}
   <a href="/bmc" class="{% if request.endpoint=='bmc_dashboard' %}active{% endif %}">
-    <i class="bi bi-clipboard2-check"></i><span>Complaints</span>
+    <i class="bi bi-clipboard2-check"></i><span data-i18n="bmc.complaints">Complaints</span>
+  </a>
+  <a href="/chat" class="{% if request.endpoint=='chat' %}active{% endif %}">
+    <i class="bi bi-chat-dots-fill"></i><span>Chat</span>
   </a>
   <a href="#" data-bs-toggle="modal" data-bs-target="#meetingModal" class="add-btn-mobile">
     <div class="add-circle"><i class="bi bi-plus-lg"></i></div>
   </a>
   <a href="#" data-bs-toggle="offcanvas" data-bs-target="#notifPanel">
-    <i class="bi bi-bell-fill"></i><span>Alerts</span>
+    <i class="bi bi-bell-fill"></i><span data-i18n="nav.notifications">Alerts</span>
   </a>
   {% elif session.role == 'ngo' %}
   <a href="/ngo" class="{% if request.endpoint=='ngo_dashboard' %}active{% endif %}">
     <i class="bi bi-graph-up"></i><span>NGO</span>
   </a>
+  <a href="/chat" class="{% if request.endpoint=='chat' %}active{% endif %}">
+    <i class="bi bi-chat-dots-fill"></i><span>Chat</span>
+  </a>
   <a href="/bmc">
-    <i class="bi bi-eye"></i><span>BMC View</span>
+    <i class="bi bi-eye"></i><span data-i18n="nav.view_bmc">BMC</span>
   </a>
   <a href="#" data-bs-toggle="offcanvas" data-bs-target="#notifPanel">
-    <i class="bi bi-bell-fill"></i><span>Alerts</span>
+    <i class="bi bi-bell-fill"></i><span data-i18n="nav.notifications">Alerts</span>
   </a>
   {% endif %}
   <a href="/logout" class="text-danger">
-    <i class="bi bi-box-arrow-right"></i><span>Logout</span>
+    <i class="bi bi-box-arrow-right"></i><span data-i18n="nav.sign_out">Logout</span>
   </a>
 </nav>
 {% endif %}
@@ -278,6 +313,16 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <!-- Custom JS -->
 <script src="/static/js/script.js"></script>
+<!-- i18n (multilingual) -->
+<script src="/static/js/i18n.js"></script>
+
+<style>
+/* Language Switcher */
+.lang-switcher { background:rgba(255,255,255,0.12);border-radius:20px;padding:3px 6px; }
+.lang-btn { background:transparent;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.25);transition:all .2s; }
+.lang-btn:hover { background:rgba(255,255,255,0.2);color:#fff; }
+.lang-btn.active { background:#fff !important;color:#2e7d32 !important;font-weight:700;border-color:#fff; }
+</style>
 
 <script>
 function markAllRead() {

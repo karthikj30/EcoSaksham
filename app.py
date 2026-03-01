@@ -4,10 +4,11 @@ Flask Backend
 """
 
 import os
+import io
 import json
 import uuid
 import sqlite3
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from functools import wraps
 
 from flask import (
@@ -15,11 +16,24 @@ from flask import (
     session, flash, jsonify, send_from_directory, g, make_response
 )
 from werkzeug.utils import secure_filename
+from flask_socketio import SocketIO, emit, join_room, leave_room
+
+# ReportLab PDF imports
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+    HRFlowable, KeepTogether
+)
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
 
 # ─────────────────────────── App Config ───────────────────────────
 
 app = Flask(__name__)
 app.secret_key = "ecosaksham_secret_2025"
+socketio = SocketIO(app, async_mode="eventlet", cors_allowed_origins="*")
 
 BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
@@ -162,6 +176,15 @@ def init_db():
         top_ward        TEXT DEFAULT '',
         top_resident    TEXT DEFAULT '',
         generated       TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id   INTEGER NOT NULL,
+        room      TEXT NOT NULL DEFAULT 'general',
+        message   TEXT NOT NULL,
+        created   TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id)
     );
     """)
 
@@ -780,6 +803,325 @@ def voice_assistant():
 def uploaded_file(filename):
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
+# ─────────────────────────── Community Chat ───────────────────────────
+
+@app.route("/chat")
+@login_required
+def chat():
+    db   = get_db()
+    uid  = session["user_id"]
+    room = request.args.get("room", "general")
+    # available rooms
+    rooms = [
+        {"id": "general",     "name": "🌿 General",        "desc": "Open community chat"},
+        {"id": "complaints",  "name": "🗑️ Complaints",     "desc": "Discuss waste issues"},
+        {"id": "bmc-updates", "name": "🏛️ BMC Updates",    "desc": "Official BMC updates"},
+        {"id": "ngo-corner",  "name": "🤝 NGO Corner",     "desc": "NGO collaboration"},
+        {"id": "tips",        "name": "💡 Eco Tips",        "desc": "Share eco-friendly tips"},
+    ]
+    # fetch last 60 messages for the room
+    messages = db.execute(
+        """SELECT cm.*, u.name as sender_name, u.role as sender_role
+           FROM chat_messages cm
+           JOIN users u ON cm.user_id = u.id
+           WHERE cm.room=?
+           ORDER BY cm.created DESC LIMIT 60""",
+        (room,)
+    ).fetchall()
+    messages = list(reversed(messages))
+    unread = get_unread_count(db, uid)
+    notifications = db.execute(
+        "SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 20", (uid,)
+    ).fetchall()
+    return render_template(
+        "chat.html",
+        rooms=rooms,
+        current_room=room,
+        messages=messages,
+        notifications=notifications,
+        unread=unread,
+    )
+
+# SocketIO events ─────────────────────────────────────────────
+
+@socketio.on("join")
+def on_join(data):
+    room = data.get("room", "general")
+    join_room(room)
+    emit("status", {"msg": f"{session.get('user_name','Someone')} joined the room."}, to=room)
+
+@socketio.on("leave")
+def on_leave(data):
+    room = data.get("room", "general")
+    leave_room(room)
+
+@socketio.on("send_message")
+def handle_message(data):
+    if "user_id" not in session:
+        return
+    room    = data.get("room", "general")
+    message = data.get("message", "").strip()
+    if not message:
+        return
+    uid  = session["user_id"]
+    name = session.get("user_name", "User")
+    role = session.get("role", "resident")
+    # persist
+    db = sqlite3.connect(DB_PATH)
+    db.row_factory = sqlite3.Row
+    db.execute(
+        "INSERT INTO chat_messages (user_id, room, message) VALUES (?,?,?)",
+        (uid, room, message)
+    )
+    db.commit()
+    db.close()
+    now = datetime.now().strftime("%H:%M")
+    emit("new_message", {
+        "sender":      name,
+        "sender_role": role,
+        "message":     message,
+        "time":        now,
+        "uid":         uid,
+    }, to=room)
+
+@app.route("/chat/history")
+@login_required
+def chat_history():
+    """JSON endpoint – load older messages (pagination)."""
+    db     = get_db()
+    room   = request.args.get("room", "general")
+    before = request.args.get("before_id", 99999999, type=int)
+    rows   = db.execute(
+        """SELECT cm.id, cm.message, cm.created, u.name as sender_name, u.role as sender_role
+           FROM chat_messages cm JOIN users u ON cm.user_id=u.id
+           WHERE cm.room=? AND cm.id < ?
+           ORDER BY cm.id DESC LIMIT 30""",
+        (room, before)
+    ).fetchall()
+    return jsonify([dict(r) for r in reversed(rows)])
+
+# ─────────────────────────── PDF Report Generation ───────────────────────────
+
+def _build_report_pdf(period: str, period_label: str) -> bytes:
+    """Build a full PDF report and return it as bytes."""
+    db = sqlite3.connect(DB_PATH)
+    db.row_factory = sqlite3.Row
+
+    now = datetime.now()
+    if period == "daily":
+        since = (now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+    else:  # weekly
+        since = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
+
+    # ─── fetch data ───
+    total    = db.execute("SELECT COUNT(*) as n FROM complaints WHERE created>=?", (since,)).fetchone()["n"]
+    resolved = db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='resolved' AND created>=?", (since,)).fetchone()["n"]
+    pending  = db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='pending'  AND created>=?", (since,)).fetchone()["n"]
+    in_prog  = db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='in_progress' AND created>=?", (since,)).fetchone()["n"]
+
+    ward_rows = db.execute(
+        """SELECT ward, COUNT(*) as total,
+           SUM(CASE WHEN status='resolved' THEN 1 ELSE 0 END) as resolved
+           FROM complaints WHERE created>=? GROUP BY ward ORDER BY total DESC LIMIT 10""",
+        (since,)
+    ).fetchall()
+
+    cat_rows = db.execute(
+        """SELECT category, COUNT(*) as n FROM complaints WHERE created>=?
+           GROUP BY category ORDER BY n DESC""",
+        (since,)
+    ).fetchall()
+
+    recent = db.execute(
+        """SELECT c.id, c.title, c.status, c.ward, c.category, c.created, u.name as resident
+           FROM complaints c JOIN users u ON c.user_id=u.id
+           WHERE c.created>=? ORDER BY c.created DESC LIMIT 20""",
+        (since,)
+    ).fetchall()
+
+    top_residents = db.execute(
+        "SELECT name, points, ward FROM users WHERE role='resident' ORDER BY points DESC LIMIT 5"
+    ).fetchall()
+
+    db.close()
+
+    # ─── build PDF ───
+    buf    = io.BytesIO()
+    doc    = SimpleDocTemplate(buf, pagesize=A4,
+                               rightMargin=1.8*cm, leftMargin=1.8*cm,
+                               topMargin=1.5*cm, bottomMargin=1.5*cm)
+    styles = getSampleStyleSheet()
+    GREEN  = colors.HexColor("#2e7d32")
+    LGRAY  = colors.HexColor("#f1f8e9")
+    DGRAY  = colors.HexColor("#546e7a")
+
+    h1 = ParagraphStyle("h1", parent=styles["Heading1"], fontSize=22,
+                        textColor=GREEN, alignment=TA_CENTER, spaceAfter=4)
+    h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=13,
+                        textColor=GREEN, spaceBefore=12, spaceAfter=4)
+    sub= ParagraphStyle("sub", parent=styles["Normal"], fontSize=9,
+                        textColor=DGRAY, alignment=TA_CENTER, spaceAfter=10)
+    body=ParagraphStyle("body", parent=styles["Normal"], fontSize=9, leading=13)
+
+    story = []
+
+    # Header
+    story.append(Paragraph("🌿 EcoSaksham", h1))
+    story.append(Paragraph(
+        f"{period_label} Waste Management Report &nbsp;|&nbsp; Generated: {now.strftime('%d %b %Y, %I:%M %p')}",
+        sub))
+    story.append(HRFlowable(width="100%", thickness=2, color=GREEN))
+    story.append(Spacer(1, 0.4*cm))
+
+    # Summary Cards
+    story.append(Paragraph("Executive Summary", h2))
+    summary_data = [
+        ["Metric", "Count"],
+        ["Total Complaints", str(total)],
+        ["Resolved",         str(resolved)],
+        ["In Progress",      str(in_prog)],
+        ["Pending",          str(pending)],
+        ["Resolution Rate",  f"{(resolved/total*100):.1f}%" if total else "N/A"],
+    ]
+    t = Table(summary_data, colWidths=[9*cm, 5*cm])
+    t.setStyle(TableStyle([
+        ("BACKGROUND",   (0,0),(1,0), GREEN),
+        ("TEXTCOLOR",    (0,0),(1,0), colors.white),
+        ("FONTNAME",     (0,0),(1,0), "Helvetica-Bold"),
+        ("FONTSIZE",     (0,0),(-1,-1), 10),
+        ("BACKGROUND",   (0,1),(1,1), LGRAY),
+        ("ROWBACKGROUNDS",(0,1),(-1,-1), [LGRAY, colors.white]),
+        ("GRID",         (0,0),(-1,-1), 0.5, colors.HexColor("#c8e6c9")),
+        ("ALIGN",        (1,0),(1,-1), "CENTER"),
+        ("VALIGN",       (0,0),(-1,-1), "MIDDLE"),
+        ("TOPPADDING",   (0,0),(-1,-1), 6),
+        ("BOTTOMPADDING",(0,0),(-1,-1), 6),
+    ]))
+    story.append(t)
+    story.append(Spacer(1, 0.5*cm))
+
+    # Ward breakdown
+    if ward_rows:
+        story.append(Paragraph("Ward-wise Breakdown", h2))
+        ward_data = [["Ward", "Total", "Resolved", "Pending"]]
+        for r in ward_rows:
+            pend = r["total"] - r["resolved"]
+            ward_data.append([r["ward"] or "Unknown", str(r["total"]), str(r["resolved"]), str(pend)])
+        wt = Table(ward_data, colWidths=[7*cm, 3*cm, 3*cm, 3*cm])
+        wt.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0),(-1,0), GREEN),
+            ("TEXTCOLOR",    (0,0),(-1,0), colors.white),
+            ("FONTNAME",     (0,0),(-1,0), "Helvetica-Bold"),
+            ("FONTSIZE",     (0,0),(-1,-1), 9),
+            ("ROWBACKGROUNDS",(0,1),(-1,-1), [LGRAY, colors.white]),
+            ("GRID",         (0,0),(-1,-1), 0.5, colors.HexColor("#c8e6c9")),
+            ("ALIGN",        (1,0),(-1,-1), "CENTER"),
+            ("VALIGN",       (0,0),(-1,-1), "MIDDLE"),
+            ("TOPPADDING",   (0,0),(-1,-1), 5),
+            ("BOTTOMPADDING",(0,0),(-1,-1), 5),
+        ]))
+        story.append(wt)
+        story.append(Spacer(1, 0.5*cm))
+
+    # Category breakdown
+    if cat_rows:
+        story.append(Paragraph("Category Breakdown", h2))
+        cat_data = [["Category", "Count"]]
+        for r in cat_rows:
+            cat_data.append([r["category"].title(), str(r["n"])])
+        ct = Table(cat_data, colWidths=[9*cm, 5*cm])
+        ct.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0),(-1,0), GREEN),
+            ("TEXTCOLOR",    (0,0),(-1,0), colors.white),
+            ("FONTNAME",     (0,0),(-1,0), "Helvetica-Bold"),
+            ("FONTSIZE",     (0,0),(-1,-1), 9),
+            ("ROWBACKGROUNDS",(0,1),(-1,-1), [LGRAY, colors.white]),
+            ("GRID",         (0,0),(-1,-1), 0.5, colors.HexColor("#c8e6c9")),
+            ("ALIGN",        (1,0),(1,-1), "CENTER"),
+            ("VALIGN",       (0,0),(-1,-1), "MIDDLE"),
+            ("TOPPADDING",   (0,0),(-1,-1), 5),
+            ("BOTTOMPADDING",(0,0),(-1,-1), 5),
+        ]))
+        story.append(ct)
+        story.append(Spacer(1, 0.5*cm))
+
+    # Top residents leaderboard
+    if top_residents:
+        story.append(Paragraph("Top Eco-Warriors (Leaderboard)", h2))
+        lr_data = [["#", "Name", "Ward", "Points"]]
+        for i, r in enumerate(top_residents, 1):
+            lr_data.append([str(i), r["name"], r["ward"] or "-", str(r["points"])])
+        lrt = Table(lr_data, colWidths=[1.5*cm, 7*cm, 4*cm, 3.5*cm])
+        lrt.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0),(-1,0), GREEN),
+            ("TEXTCOLOR",    (0,0),(-1,0), colors.white),
+            ("FONTNAME",     (0,0),(-1,0), "Helvetica-Bold"),
+            ("FONTSIZE",     (0,0),(-1,-1), 9),
+            ("ROWBACKGROUNDS",(0,1),(-1,-1), [LGRAY, colors.white]),
+            ("GRID",         (0,0),(-1,-1), 0.5, colors.HexColor("#c8e6c9")),
+            ("ALIGN",        (0,0),(0,-1), "CENTER"),
+            ("ALIGN",        (3,0),(3,-1), "CENTER"),
+            ("VALIGN",       (0,0),(-1,-1), "MIDDLE"),
+            ("TOPPADDING",   (0,0),(-1,-1), 5),
+            ("BOTTOMPADDING",(0,0),(-1,-1), 5),
+        ]))
+        story.append(lrt)
+        story.append(Spacer(1, 0.5*cm))
+
+    # Recent complaints table
+    if recent:
+        story.append(Paragraph(f"Recent Complaints (last {len(recent)})", h2))
+        rc_data = [["ID", "Title", "Ward", "Status", "Date"]]
+        for r in recent:
+            created = r["created"][:10] if r["created"] else "-"
+            rc_data.append([
+                str(r["id"]),
+                (r["title"][:35] + "…") if len(r["title"]) > 35 else r["title"],
+                r["ward"] or "-",
+                r["status"].replace("_"," ").title(),
+                created,
+            ])
+        rct = Table(rc_data, colWidths=[1.2*cm, 7.5*cm, 3*cm, 3*cm, 2.3*cm])
+        rct.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0),(-1,0), GREEN),
+            ("TEXTCOLOR",    (0,0),(-1,0), colors.white),
+            ("FONTNAME",     (0,0),(-1,0), "Helvetica-Bold"),
+            ("FONTSIZE",     (0,0),(-1,-1), 8),
+            ("ROWBACKGROUNDS",(0,1),(-1,-1), [LGRAY, colors.white]),
+            ("GRID",         (0,0),(-1,-1), 0.5, colors.HexColor("#c8e6c9")),
+            ("ALIGN",        (0,0),(0,-1), "CENTER"),
+            ("VALIGN",       (0,0),(-1,-1), "MIDDLE"),
+            ("TOPPADDING",   (0,0),(-1,-1), 4),
+            ("BOTTOMPADDING",(0,0),(-1,-1), 4),
+        ]))
+        story.append(rct)
+
+    story.append(Spacer(1, 0.6*cm))
+    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#c8e6c9")))
+    story.append(Paragraph(
+        f"<i>EcoSaksham — Empowering Communities for a Cleaner Tomorrow 🌱 | Report generated on {now.strftime('%d %b %Y')}</i>",
+        ParagraphStyle("footer", parent=styles["Normal"], fontSize=8,
+                       textColor=DGRAY, alignment=TA_CENTER, spaceBefore=6)
+    ))
+
+    doc.build(story)
+    return buf.getvalue()
+
+
+@app.route("/report/download")
+@login_required
+@role_required("bmc", "ngo")
+def download_report():
+    period = request.args.get("period", "weekly")
+    label  = "Daily" if period == "daily" else "Weekly"
+    pdf_bytes = _build_report_pdf(period, label)
+    filename  = f"EcoSaksham_{label}_Report_{datetime.now().strftime('%Y%m%d')}.pdf"
+    response  = make_response(pdf_bytes)
+    response.headers["Content-Type"]        = "application/pdf"
+    response.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    return response
+
+
 # ─────────────────────────── Error Handlers ───────────────────────────
 
 @app.errorhandler(404)
@@ -801,4 +1143,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5000)
     args, _ = parser.parse_known_args()
-    app.run(debug=True, host="0.0.0.0", port=args.port)
+    socketio.run(app, debug=True, host="0.0.0.0", port=args.port)
