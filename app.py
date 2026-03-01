@@ -12,7 +12,7 @@ from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
-    session, flash, jsonify, send_from_directory, g
+    session, flash, jsonify, send_from_directory, g, make_response
 )
 from werkzeug.utils import secure_filename
 
@@ -316,7 +316,10 @@ def register():
             return redirect(url_for("login"))
         except sqlite3.IntegrityError:
             flash("Email already registered.", "danger")
-    return render_template("register.html")
+    resp = make_response(render_template("register.html"))
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    return resp
 
 @app.route("/logout")
 def logout():
