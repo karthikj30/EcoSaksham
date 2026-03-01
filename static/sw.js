@@ -3,7 +3,7 @@
  * Caches static assets for offline support (PWA)
  */
 
-const CACHE_NAME    = 'ecosaksham-v1';
+const CACHE_NAME    = 'ecosaksham-v2';
 const OFFLINE_URL   = '/login';
 
 const STATIC_ASSETS = [
