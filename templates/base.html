@@ -60,8 +60,8 @@
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-pill-link {% if request.endpoint=='chat' %}active{% endif %}" href="/chat">
-              <i class="bi bi-chat-dots-fill me-1"></i><span data-i18n="nav.community_chat">Community Chat</span>
+            <a class="nav-link nav-pill-link {% if request.endpoint=='community' %}active{% endif %}" href="/community">
+              <i class="bi bi-people-fill me-1"></i><span data-i18n="nav.community_chat">Community</span>
             </a>
           </li>
         {% elif session.role == 'bmc' %}
@@ -71,8 +71,8 @@
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-pill-link {% if request.endpoint=='chat' %}active{% endif %}" href="/chat">
-              <i class="bi bi-chat-dots-fill me-1"></i><span data-i18n="nav.community_chat">Community Chat</span>
+            <a class="nav-link nav-pill-link {% if request.endpoint=='community' %}active{% endif %}" href="/community">
+              <i class="bi bi-people-fill me-1"></i><span data-i18n="nav.community_chat">Community</span>
             </a>
           </li>
         {% elif session.role == 'ngo' %}
@@ -89,6 +89,11 @@
           <li class="nav-item">
             <a class="nav-link nav-pill-link {% if request.endpoint=='chat' %}active{% endif %}" href="/chat">
               <i class="bi bi-chat-dots-fill me-1"></i><span data-i18n="nav.community_chat">Community Chat</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-pill-link {% if request.endpoint=='community' %}active{% endif %}" href="/community">
+              <i class="bi bi-people-fill me-1"></i><span>Community</span>
             </a>
           </li>
         {% endif %}
@@ -184,8 +189,8 @@
   <a href="/dashboard" class="{% if request.endpoint=='index' %}active{% endif %}">
     <i class="bi bi-speedometer2"></i><span data-i18n="nav.dashboard">Dashboard</span>
   </a>
-  <a href="/chat" class="{% if request.endpoint=='chat' %}active{% endif %}">
-    <i class="bi bi-chat-dots-fill"></i><span data-i18n="nav.community_chat">Chat</span>
+  <a href="/community" class="{% if request.endpoint=='community' %}active{% endif %}">
+    <i class="bi bi-people-fill"></i><span>Community</span>
   </a>
   <a href="#" data-bs-toggle="modal" data-bs-target="#complaintModal" class="add-btn-mobile">
     <div class="add-circle"><i class="bi bi-plus-lg"></i></div>
@@ -200,8 +205,8 @@
   <a href="/bmc" class="{% if request.endpoint=='bmc_dashboard' %}active{% endif %}">
     <i class="bi bi-clipboard2-check"></i><span data-i18n="bmc.complaints">Complaints</span>
   </a>
-  <a href="/chat" class="{% if request.endpoint=='chat' %}active{% endif %}">
-    <i class="bi bi-chat-dots-fill"></i><span>Chat</span>
+  <a href="/community" class="{% if request.endpoint=='community' %}active{% endif %}">
+    <i class="bi bi-people-fill"></i><span>Community</span>
   </a>
   <a href="#" data-bs-toggle="modal" data-bs-target="#meetingModal" class="add-btn-mobile">
     <div class="add-circle"><i class="bi bi-plus-lg"></i></div>
@@ -213,8 +218,8 @@
   <a href="/ngo" class="{% if request.endpoint=='ngo_dashboard' %}active{% endif %}">
     <i class="bi bi-graph-up"></i><span>NGO</span>
   </a>
-  <a href="/chat" class="{% if request.endpoint=='chat' %}active{% endif %}">
-    <i class="bi bi-chat-dots-fill"></i><span>Chat</span>
+  <a href="/community" class="{% if request.endpoint=='community' %}active{% endif %}">
+    <i class="bi bi-people-fill"></i><span>Community</span>
   </a>
   <a href="/bmc">
     <i class="bi bi-eye"></i><span data-i18n="nav.view_bmc">BMC</span>

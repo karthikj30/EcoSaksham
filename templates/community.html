@@ -1,0 +1,614 @@
+{% extends "base.html" %}
+{% block title %}Community{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 px-md-3 pt-3" style="max-width:1280px;margin:0 auto">
+
+  <!-- Page heading -->
+  <div class="d-flex align-items-center justify-content-between px-3 px-md-0 mb-3">
+    <div>
+      <h5 class="fw-bold mb-0" style="color:#2e7d32">
+        <i class="bi bi-people-fill me-2"></i>Community
+      </h5>
+      <small class="text-muted">Connect with nearby users in your area. Share insights and tips!</small>
+    </div>
+    <span class="badge rounded-pill px-3 py-2"
+          style="background:linear-gradient(135deg,#2e7d32,#43a047);color:#fff;font-size:0.78rem">
+      <i class="bi bi-geo-alt-fill me-1"></i>{{ session.ward or 'All Areas' }}
+    </span>
+  </div>
+
+  <!-- Main layout: sidebar + chat -->
+  <div class="community-layout">
+
+    <!-- ═══════ LEFT SIDEBAR – Nearby Users ═══════ -->
+    <aside class="community-sidebar" id="sidebarPanel">
+
+      <!-- Search bar -->
+      <div class="sidebar-search px-3 pt-3 pb-2">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text border-0 bg-light rounded-start-3">
+            <i class="bi bi-search text-muted"></i>
+          </span>
+          <input id="userSearch" type="text" class="form-control border-0 bg-light rounded-end-3"
+                 placeholder="Search people…" oninput="filterUsers(this.value)">
+        </div>
+      </div>
+
+      <!-- Nearby users list -->
+      <div class="sidebar-body" id="nearbyList">
+        {% if nearby %}
+          {% for user in nearby %}
+          <div class="user-card {% if loop.first %}active{% endif %}"
+               id="ucard-{{ user.id }}"
+               onclick="openChat({{ user.id }}, {{ user.name|tojson }}, {{ user.role|tojson }})">
+            <div class="user-avatar" style="background:{{ ['#2e7d32','#1565c0','#6a1b9a','#e65100','#558b2f','#00838f'][loop.index0 % 6] }}">
+              {{ user.name[0]|upper }}
+            </div>
+            <div class="user-info">
+              <div class="user-name">{{ user.name }}</div>
+              <div class="user-meta">
+                <span class="badge role-pill role-{{ user.role }}">{{ user.role|upper }}</span>
+                <span class="text-muted ms-1" style="font-size:0.68rem">
+                  <i class="bi bi-geo-alt" style="font-size:0.65rem"></i>
+                  {{ user.ward or 'N/A' }} · ~2.5 km
+                </span>
+              </div>
+              {% if last_msg_by_peer[user.id] is defined %}
+              <div class="last-msg" id="lastmsg-{{ user.id }}">
+                {{ last_msg_by_peer[user.id]['message'][:40] }}{% if last_msg_by_peer[user.id]['message']|length > 40 %}…{% endif %}
+              </div>
+              {% else %}
+              <div class="last-msg text-muted" id="lastmsg-{{ user.id }}">No messages yet</div>
+              {% endif %}
+            </div>
+            {% if unread_by_peer.get(user.id, 0) > 0 %}
+            <span class="unread-badge" id="ubadge-{{ user.id }}">{{ unread_by_peer[user.id] }}</span>
+            {% else %}
+            <span class="unread-badge d-none" id="ubadge-{{ user.id }}"></span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-center py-5 text-muted px-3">
+            <i class="bi bi-people fs-1 d-block mb-2" style="color:#c8e6c9"></i>
+            <p class="small mb-0">No nearby users found in your ward.<br>They'll appear here once they register.</p>
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <!-- ═══════ RIGHT PANEL – Chat Area ═══════ -->
+    <section class="community-chat" id="chatPanel">
+
+      <!-- Empty state (before selecting a user) -->
+      <div class="chat-empty-state" id="emptyState">
+        <div class="empty-icon">
+          <i class="bi bi-chat-dots"></i>
+        </div>
+        <h6 class="fw-bold mt-3 mb-1" style="color:#2e7d32">Select a person to chat</h6>
+        <p class="text-muted small mb-0">Choose someone from the nearby users list<br>to start a conversation.</p>
+      </div>
+
+      <!-- Active chat (hidden until user selected) -->
+      <div class="chat-active d-none" id="activeChatArea">
+
+        <!-- Chat header -->
+        <div class="chat-header" id="chatHeader">
+          <!-- Back button (mobile) -->
+          <button class="btn btn-sm btn-link p-0 me-2 d-md-none text-white" onclick="showSidebar()">
+            <i class="bi bi-arrow-left fs-5"></i>
+          </button>
+          <div class="peer-avatar" id="headerAvatar">?</div>
+          <div class="peer-info">
+            <div class="peer-name" id="headerName">—</div>
+            <div class="peer-status">
+              <span class="online-dot"></span>
+              <span id="headerRole" class="text-white-50" style="font-size:0.7rem">—</span>
+            </div>
+          </div>
+          <button class="btn btn-sm ms-auto" style="color:rgba(255,255,255,.7)"
+                  onclick="document.getElementById('chatFeed').innerHTML=''"
+                  title="Clear view">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <!-- Load older -->
+        <div class="text-center py-2 border-bottom" id="loadOlderWrap" style="display:none">
+          <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="loadOlderBtn"
+                  onclick="loadOlder()">Load older messages</button>
+        </div>
+
+        <!-- Messages feed -->
+        <div class="chat-feed" id="chatFeed">
+          <!-- bubbles injected by JS -->
+        </div>
+
+        <!-- Typing indicator -->
+        <div id="typingIndicator" style="min-height:1.2rem;font-size:0.75rem;color:#888;padding:0 16px 2px"></div>
+
+        <!-- Input -->
+        <div class="chat-input-bar">
+          <textarea id="msgInput" rows="1"
+                    class="form-control rounded-3 border-0 bg-light"
+                    style="resize:none;max-height:120px;font-size:0.9rem"
+                    placeholder="Type your message here…"
+                    maxlength="1000"></textarea>
+          <button class="btn send-btn" id="sendBtn" onclick="sendDM()">
+            <i class="bi bi-send-fill"></i>
+          </button>
+        </div>
+        <!-- Quick emoji bar -->
+        <div class="emoji-bar px-3 pb-2 d-flex gap-2 flex-wrap" style="background:#fff">
+          {% for emoji in ['👍','🌿','♻️','🙏','✅','❤️','😊','💪'] %}
+          <button class="btn btn-sm btn-light rounded-pill px-2 quick-emoji"
+                  data-emoji="{{ emoji }}">{{ emoji }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ════════════════ STYLES ════════════════ -->
+<style>
+/* ─── Layout ─── */
+.community-layout {
+  display: flex;
+  height: calc(100vh - 160px);
+  min-height: 520px;
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0,0,0,.08);
+  border: 1px solid #e8f5e9;
+}
+
+/* ─── Sidebar ─── */
+.community-sidebar {
+  width: 320px;
+  min-width: 280px;
+  border-right: 1px solid #e8f5e9;
+  display: flex;
+  flex-direction: column;
+  background: #fafafa;
+  flex-shrink: 0;
+}
+.sidebar-search { border-bottom: 1px solid #f1f1f1; }
+.sidebar-body { overflow-y: auto; flex: 1; }
+
+/* ─── User Card ─── */
+.user-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #f5f5f5;
+  transition: background .15s;
+  position: relative;
+}
+.user-card:hover { background: #f1f8e9; }
+.user-card.active { background: linear-gradient(135deg,#e8f5e9,#c8e6c9); border-left: 3px solid #2e7d32; }
+.user-avatar {
+  width: 46px; height: 46px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.user-info { flex: 1; overflow: hidden; }
+.user-name { font-weight: 600; font-size: 0.9rem; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.last-msg { font-size: 0.75rem; color: #888; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.role-pill { font-size: 0.6rem; padding: 2px 7px; border-radius: 20px; }
+.role-pill.role-resident { background: #e8f5e9; color: #2e7d32; }
+.role-pill.role-bmc { background: #e3f2fd; color: #1565c0; }
+.role-pill.role-ngo { background: #f3e5f5; color: #6a1b9a; }
+.unread-badge {
+  position: absolute; top: 12px; right: 12px;
+  background: #2e7d32; color: #fff;
+  border-radius: 50%; width: 20px; height: 20px;
+  font-size: 0.65rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ─── Chat Panel ─── */
+.community-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  overflow: hidden;
+}
+.chat-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f9fbe7;
+  text-align: center;
+}
+.empty-icon {
+  width: 80px; height: 80px; border-radius: 50%;
+  background: #e8f5e9;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.2rem; color: #2e7d32;
+}
+.chat-active { display: flex; flex-direction: column; flex: 1; height: 100%; }
+
+/* ─── Chat Header ─── */
+.chat-header {
+  background: linear-gradient(135deg,#2e7d32,#43a047);
+  color: #fff;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.peer-avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(255,255,255,0.25);
+  color: #fff; font-weight: 700; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.peer-name { font-weight: 700; font-size: 0.95rem; color: #fff; }
+.peer-status { display: flex; align-items: center; gap: 5px; }
+.online-dot { width: 8px; height: 8px; border-radius: 50%; background: #69f0ae; display: inline-block; }
+
+/* ─── Messages Feed ─── */
+.chat-feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  background: #f9fbe7;
+  scroll-behavior: smooth;
+}
+
+/* ─── Bubbles ─── */
+.bubble-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
+.bubble-row.me { flex-direction: row-reverse; }
+.bub-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(135deg,#2e7d32,#66bb6a);
+  color: #fff; font-weight: 700; font-size: 0.78rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.bub-body { max-width: 70%; }
+.bub-meta { font-size: 0.68rem; color: #888; margin-bottom: 2px; padding-left: 4px; }
+.bub-text {
+  background: #fff;
+  border-radius: 18px 18px 18px 4px;
+  padding: 8px 14px;
+  font-size: 0.88rem; line-height: 1.45;
+  color: #222; word-break: break-word;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+}
+.bubble-row.me .bub-text {
+  background: linear-gradient(135deg,#2e7d32,#43a047);
+  color: #fff;
+  border-radius: 18px 18px 4px 18px;
+}
+.bub-time { font-size: 0.66rem; color: #aaa; margin-top: 3px; padding-right: 4px; text-align: right; }
+
+/* ─── Input bar ─── */
+.chat-input-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  background: #fff;
+  border-top: 1px solid #e8f5e9;
+  flex-shrink: 0;
+}
+.chat-input-bar textarea { flex: 1; }
+.send-btn {
+  background: linear-gradient(135deg,#2e7d32,#43a047);
+  color: #fff; border: none;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  font-size: 1rem;
+  transition: transform .15s;
+}
+.send-btn:hover { transform: scale(1.08); }
+.quick-emoji { font-size: 1rem; line-height: 1; cursor: pointer; padding: 3px 8px !important; }
+
+/* ─── Responsive: mobile ─── */
+@media (max-width: 767px) {
+  .community-layout { border-radius: 0; height: calc(100vh - 130px); }
+  .community-sidebar { width: 100%; position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 10; background: #fafafa; }
+  .community-sidebar.d-none { display: none !important; }
+  .community-chat { width: 100%; }
+}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════
+   EcoSaksham Community DM – Client Script
+   ═══════════════════════════════════════════════════ */
+
+const MY_UID   = {{ session.user_id }};
+const MY_NAME  = {{ session.user_name|tojson }};
+
+let currentPeer   = null;   // { id, name, role }
+let oldestMsgId   = 999999999;
+let socket        = null;
+let currentRoom   = null;
+
+// ── Nearby users data (from server) ──
+const NEARBY = {
+  {% for user in nearby %}
+  {{ user.id }}: { id: {{ user.id }}, name: {{ user.name|tojson }}, role: {{ user.role|tojson }} },
+  {% endfor %}
+};
+
+// ── Socket.IO connection ──
+socket = io({ transports: ["websocket", "polling"] });
+
+socket.on("connect", () => {
+  if (currentPeer) joinDMRoom(currentPeer.id);
+});
+
+socket.on("dm_message", data => {
+  // Only show if it's the active conversation
+  if (currentPeer && (data.sender_id == currentPeer.id || data.sender_id == MY_UID)) {
+    appendBubble(data);
+    scrollBottom();
+  }
+  // Update sidebar last-message snippet
+  const peerId = data.sender_id == MY_UID ? data.receiver_id : data.sender_id;
+  const el = document.getElementById("lastmsg-" + peerId);
+  if (el) el.textContent = data.message.substring(0, 40) + (data.message.length > 40 ? "…" : "");
+  // Show unread badge if not the current peer
+  if (!currentPeer || peerId != currentPeer.id) {
+    const badge = document.getElementById("ubadge-" + peerId);
+    if (badge) {
+      badge.classList.remove("d-none");
+      badge.textContent = (parseInt(badge.textContent) || 0) + 1;
+    }
+  }
+});
+
+// ── Join private DM room ──
+function joinDMRoom(peerId) {
+  if (currentRoom) socket.emit("dm_leave", { room: currentRoom });
+  currentRoom = `dm_${Math.min(MY_UID, peerId)}_${Math.max(MY_UID, peerId)}`;
+  socket.emit("dm_join", { peer_id: peerId });
+}
+
+// ── Open chat with a user ──
+function openChat(peerId, peerName, peerRole) {
+  currentPeer = { id: peerId, name: peerName, role: peerRole };
+  oldestMsgId = 999999999;
+
+  // Highlight active card
+  document.querySelectorAll(".user-card").forEach(c => c.classList.remove("active"));
+  const card = document.getElementById("ucard-" + peerId);
+  if (card) card.classList.add("active");
+
+  // Clear unread badge
+  const badge = document.getElementById("ubadge-" + peerId);
+  if (badge) { badge.textContent = ""; badge.classList.add("d-none"); }
+
+  // Update header
+  document.getElementById("headerName").textContent   = peerName;
+  document.getElementById("headerRole").textContent   = peerRole.toUpperCase();
+  document.getElementById("headerAvatar").textContent = peerName[0].toUpperCase();
+
+  // Show chat panel, hide empty state
+  document.getElementById("emptyState").classList.add("d-none");
+  const activeArea = document.getElementById("activeChatArea");
+  activeArea.classList.remove("d-none");
+  activeArea.style.display = "flex";
+
+  // Clear feed and load history
+  document.getElementById("chatFeed").innerHTML = "";
+  joinDMRoom(peerId);
+  loadHistory(peerId, 999999999, true);
+
+  // Mobile: hide sidebar
+  if (window.innerWidth < 768) {
+    document.getElementById("sidebarPanel").classList.add("d-none");
+  }
+}
+
+// ── Load message history ──
+function loadHistory(peerId, beforeId, initial) {
+  fetch(`/dm/history?peer_id=${peerId}&before_id=${beforeId}`)
+    .then(r => r.json())
+    .then(msgs => {
+      if (!msgs.length) {
+        if (initial) {
+          const feed = document.getElementById("chatFeed");
+          feed.innerHTML = `
+            <div class="text-center py-5 text-muted">
+              <div style="font-size:2.5rem">💬</div>
+              <p class="small mt-2 mb-0">No messages yet.<br>Say hello to ${escHtml(currentPeer.name)}!</p>
+            </div>`;
+        }
+        document.getElementById("loadOlderWrap").style.display = "none";
+        return;
+      }
+      oldestMsgId = msgs[0].id;
+      const feed = document.getElementById("chatFeed");
+      const prevH = feed.scrollHeight;
+      if (initial) {
+        msgs.forEach(m => appendBubble(m));
+        scrollBottom();
+      } else {
+        msgs.forEach(m => prependBubble(m));
+        feed.scrollTop = feed.scrollHeight - prevH;
+      }
+      const btn = document.getElementById("loadOlderBtn");
+      btn.disabled = false; btn.textContent = "Load older messages";
+      document.getElementById("loadOlderWrap").style.display = msgs.length >= 40 ? "block" : "none";
+    });
+}
+
+// ── Load older ──
+function loadOlder() {
+  if (!currentPeer) return;
+  const btn = document.getElementById("loadOlderBtn");
+  btn.disabled = true; btn.textContent = "Loading…";
+  loadHistory(currentPeer.id, oldestMsgId, false);
+}
+
+// ── Send DM ──
+function sendDM() {
+  if (!currentPeer) return;
+  const input = document.getElementById("msgInput");
+  const msg   = input.value.trim();
+  if (!msg) return;
+  socket.emit("dm_send", { peer_id: currentPeer.id, message: msg });
+  input.value = "";
+  input.style.height = "auto";
+  input.focus();
+}
+
+// ── Enter key to send ──
+document.getElementById("msgInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendDM(); }
+});
+
+// Auto-resize textarea
+document.getElementById("msgInput").addEventListener("input", function() {
+  this.style.height = "auto";
+  this.style.height = Math.min(this.scrollHeight, 120) + "px";
+});
+
+// Quick emoji
+document.querySelectorAll(".quick-emoji").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const input = document.getElementById("msgInput");
+    input.value += btn.dataset.emoji;
+    input.focus();
+  });
+});
+
+// ── Append bubble (bottom) ──
+function appendBubble(data) {
+  const isMe = data.sender_id == MY_UID;
+  const feed = document.getElementById("chatFeed");
+
+  // Remove empty-state placeholder
+  const empty = feed.querySelector(".text-center.py-5");
+  if (empty) empty.remove();
+
+  const row = document.createElement("div");
+  row.className = `bubble-row ${isMe ? "me" : ""} mb-2`;
+  row.id = "dm-" + data.id;
+
+  const avatarEl = document.createElement("div");
+  avatarEl.className = "bub-avatar";
+  avatarEl.textContent = data.sender_name[0].toUpperCase();
+
+  const bodyEl = document.createElement("div");
+  bodyEl.className = "bub-body";
+
+  if (!isMe) {
+    bodyEl.innerHTML = `<div class="bub-meta">${escHtml(data.sender_name)}
+      <span class="badge role-pill role-${data.sender_role} ms-1">${data.sender_role.toUpperCase()}</span></div>`;
+  }
+
+  const textEl = document.createElement("div");
+  textEl.className = "bub-text";
+  textEl.textContent = data.message;
+
+  const timeEl = document.createElement("div");
+  timeEl.className = "bub-time";
+  timeEl.textContent = (data.created || "").substring(11, 16);
+
+  bodyEl.appendChild(textEl);
+  bodyEl.appendChild(timeEl);
+
+  if (isMe) { row.appendChild(bodyEl); row.appendChild(avatarEl); }
+  else       { row.appendChild(avatarEl); row.appendChild(bodyEl); }
+
+  feed.appendChild(row);
+}
+
+// ── Prepend bubble (top – for load older) ──
+function prependBubble(data) {
+  const isMe = data.sender_id == MY_UID;
+  const feed = document.getElementById("chatFeed");
+
+  const row = document.createElement("div");
+  row.className = `bubble-row ${isMe ? "me" : ""} mb-2`;
+  row.id = "dm-" + data.id;
+
+  const avatarEl = document.createElement("div");
+  avatarEl.className = "bub-avatar";
+  avatarEl.textContent = data.sender_name[0].toUpperCase();
+
+  const bodyEl = document.createElement("div");
+  bodyEl.className = "bub-body";
+
+  if (!isMe) {
+    bodyEl.innerHTML = `<div class="bub-meta">${escHtml(data.sender_name)}
+      <span class="badge role-pill role-${data.sender_role} ms-1">${data.sender_role.toUpperCase()}</span></div>`;
+  }
+
+  const textEl = document.createElement("div");
+  textEl.className = "bub-text";
+  textEl.textContent = data.message;
+
+  const timeEl = document.createElement("div");
+  timeEl.className = "bub-time";
+  timeEl.textContent = (data.created || "").substring(11, 16);
+
+  bodyEl.appendChild(textEl);
+  bodyEl.appendChild(timeEl);
+
+  if (isMe) { row.appendChild(bodyEl); row.appendChild(avatarEl); }
+  else       { row.appendChild(avatarEl); row.appendChild(bodyEl); }
+
+  feed.insertBefore(row, feed.firstChild);
+}
+
+// ── Scroll to bottom ──
+function scrollBottom() {
+  const feed = document.getElementById("chatFeed");
+  setTimeout(() => { feed.scrollTop = feed.scrollHeight; }, 60);
+}
+
+// ── Mobile: show sidebar ──
+function showSidebar() {
+  document.getElementById("sidebarPanel").classList.remove("d-none");
+  document.getElementById("activeChatArea").classList.add("d-none");
+}
+
+// ── Filter users ──
+function filterUsers(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll(".user-card").forEach(card => {
+    const name = card.querySelector(".user-name").textContent.toLowerCase();
+    card.style.display = name.includes(q) ? "" : "none";
+  });
+}
+
+// ── Escape HTML ──
+function escHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ── Auto-open first user on desktop ──
+window.addEventListener("DOMContentLoaded", () => {
+  {% if nearby %}
+  if (window.innerWidth >= 768) {
+    const firstUser = {{ nearby[0]|tojson if nearby else 'null' }};
+    if (firstUser) openChat(firstUser.id, firstUser.name, firstUser.role);
+  }
+  {% endif %}
+});
+</script>
+{% endblock %}

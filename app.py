@@ -186,6 +186,17 @@ def init_db():
         created   TEXT DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY(user_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS direct_messages (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender_id   INTEGER NOT NULL,
+        receiver_id INTEGER NOT NULL,
+        message     TEXT NOT NULL,
+        is_read     INTEGER DEFAULT 0,
+        created     TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(sender_id)   REFERENCES users(id),
+        FOREIGN KEY(receiver_id) REFERENCES users(id)
+    );
     """)
 
     # Seed demo users if empty
@@ -899,6 +910,136 @@ def chat_history():
         (room, before)
     ).fetchall()
     return jsonify([dict(r) for r in reversed(rows)])
+
+
+# ─────────────────────────── Community (DM) Routes ───────────────────────────
+
+@app.route("/community")
+@login_required
+def community():
+    """Community page: shows nearby users (same ward) for direct messaging."""
+    db  = get_db()
+    uid = session["user_id"]
+    my_ward = session.get("ward", "")
+
+    # Nearby users = same ward, or all if ward is empty / "All"
+    if my_ward and my_ward.lower() not in ("", "all"):
+        nearby = db.execute(
+            "SELECT id, name, role, ward FROM users WHERE id!=? AND ward=? ORDER BY name",
+            (uid, my_ward)
+        ).fetchall()
+    else:
+        nearby = db.execute(
+            "SELECT id, name, role, ward FROM users WHERE id!=? ORDER BY name LIMIT 50",
+            (uid,)
+        ).fetchall()
+
+    # Get last unread count per peer
+    unread_by_peer = {}
+    rows = db.execute(
+        """SELECT sender_id, COUNT(*) as cnt FROM direct_messages
+           WHERE receiver_id=? AND is_read=0 GROUP BY sender_id""",
+        (uid,)
+    ).fetchall()
+    for r in rows:
+        unread_by_peer[r["sender_id"]] = r["cnt"]
+
+    # Get last message snippet per peer
+    last_msg_by_peer = {}
+    for peer in nearby:
+        row = db.execute(
+            """SELECT message, created FROM direct_messages
+               WHERE (sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)
+               ORDER BY created DESC LIMIT 1""",
+            (uid, peer["id"], peer["id"], uid)
+        ).fetchone()
+        if row:
+            last_msg_by_peer[peer["id"]] = {"message": row["message"], "created": row["created"]}
+
+    unread  = get_unread_count(db, uid)
+    notifications = db.execute(
+        "SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 20", (uid,)
+    ).fetchall()
+    return render_template(
+        "community.html",
+        nearby=nearby,
+        unread_by_peer=unread_by_peer,
+        last_msg_by_peer=last_msg_by_peer,
+        unread=unread,
+        notifications=notifications,
+    )
+
+
+@app.route("/dm/history")
+@login_required
+def dm_history():
+    """JSON API: conversation between current user and peer."""
+    db        = get_db()
+    uid       = session["user_id"]
+    peer_id   = request.args.get("peer_id", type=int)
+    before_id = request.args.get("before_id", 99999999, type=int)
+    if not peer_id:
+        return jsonify([])
+    # Mark messages from peer as read
+    db.execute(
+        "UPDATE direct_messages SET is_read=1 WHERE sender_id=? AND receiver_id=?",
+        (peer_id, uid)
+    )
+    db.commit()
+    rows = db.execute(
+        """SELECT dm.id, dm.message, dm.created, dm.sender_id, dm.receiver_id,
+                  u.name as sender_name, u.role as sender_role
+           FROM direct_messages dm JOIN users u ON dm.sender_id=u.id
+           WHERE ((dm.sender_id=? AND dm.receiver_id=?) OR (dm.sender_id=? AND dm.receiver_id=?))
+             AND dm.id < ?
+           ORDER BY dm.id DESC LIMIT 40""",
+        (uid, peer_id, peer_id, uid, before_id)
+    ).fetchall()
+    return jsonify([dict(r) for r in reversed(rows)])
+
+
+# SocketIO: Direct Message events ─────────────────────────────────────────────
+
+@socketio.on("dm_join")
+def dm_join(data):
+    """Join a private room between two users."""
+    uid     = session.get("user_id")
+    peer_id = data.get("peer_id")
+    if uid and peer_id:
+        room = f"dm_{min(uid, peer_id)}_{max(uid, peer_id)}"
+        join_room(room)
+
+@socketio.on("dm_send")
+def dm_send(data):
+    """Send a direct message."""
+    if "user_id" not in session:
+        return
+    uid     = session["user_id"]
+    peer_id = data.get("peer_id")
+    message = data.get("message", "").strip()
+    if not (peer_id and message):
+        return
+    db = sqlite3.connect(DB_PATH)
+    db.row_factory = sqlite3.Row
+    cur = db.execute(
+        "INSERT INTO direct_messages (sender_id, receiver_id, message) VALUES (?,?,?)",
+        (uid, peer_id, message)
+    )
+    db.commit()
+    msg_id = cur.lastrowid
+    created = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    db.close()
+
+    room = f"dm_{min(uid, peer_id)}_{max(uid, peer_id)}"
+    emit("dm_message", {
+        "id":          msg_id,
+        "sender_id":   uid,
+        "receiver_id": peer_id,
+        "sender_name": session.get("user_name", "User"),
+        "sender_role": session.get("role", "resident"),
+        "message":     message,
+        "created":     created,
+    }, to=room)
 
 # ─────────────────────────── PDF Report Generation ───────────────────────────
 
