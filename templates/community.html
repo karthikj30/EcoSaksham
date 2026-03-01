@@ -393,6 +393,9 @@ function joinDMRoom(peerId) {
 
 // ── Open chat with a user ──
 function openChat(peerId, peerName, peerRole) {
+  // If already on this chat, do nothing
+  if (currentPeer && currentPeer.id == peerId) return;
+
   currentPeer = { id: peerId, name: peerName, role: peerRole };
   oldestMsgId = 999999999;
 
@@ -416,10 +419,16 @@ function openChat(peerId, peerName, peerRole) {
   activeArea.classList.remove("d-none");
   activeArea.style.display = "flex";
 
-  // Clear feed and load history
-  document.getElementById("chatFeed").innerHTML = "";
+  // Clear feed immediately so stale messages don't linger
+  const feed = document.getElementById("chatFeed");
+  feed.innerHTML = "";
+
+  // Join the socket room first, then load history
   joinDMRoom(peerId);
-  loadHistory(peerId, 999999999, true);
+
+  // Capture peer at the time of the click to guard against race conditions
+  const targetPeerId = peerId;
+  loadHistory(targetPeerId, 999999999, true);
 
   // Mobile: hide sidebar
   if (window.innerWidth < 768) {
@@ -432,6 +441,9 @@ function loadHistory(peerId, beforeId, initial) {
   fetch(`/dm/history?peer_id=${peerId}&before_id=${beforeId}`)
     .then(r => r.json())
     .then(msgs => {
+      // Guard: if user switched to a different peer while fetch was in-flight, discard
+      if (!currentPeer || currentPeer.id != peerId) return;
+
       if (!msgs.length) {
         if (initial) {
           const feed = document.getElementById("chatFeed");
