@@ -452,6 +452,58 @@
     <div class="modal-content border-0 rounded-4 shadow-lg">
       <div class="modal-header eco-modal-header rounded-top-4"><h5 class="modal-title text-white" id="viewComplaintTitle"></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
       <div class="modal-body p-4" id="viewComplaintBody"></div>
+      <div class="modal-footer border-0" id="complaintActions"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Rate Worker Modal -->
+<div class="modal fade" id="rateWorkerModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header eco-modal-header rounded-top-4">
+        <h5 class="modal-title text-white"><i class="bi bi-star-fill me-2"></i>Rate Worker</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="ratingForm">
+        <div class="modal-body p-4">
+          <p class="text-muted mb-3">How would you rate the worker's response?</p>
+          
+          <!-- Star Rating -->
+          <div class="text-center mb-4">
+            <div class="d-flex justify-content-center gap-2">
+              <button type="button" class="btn btn-lg p-0" onclick="setRating(1)" style="font-size:2rem;background:none;border:none">
+                <span id="star1" class="mx-1">☆</span>
+              </button>
+              <button type="button" class="btn btn-lg p-0" onclick="setRating(2)" style="font-size:2rem;background:none;border:none">
+                <span id="star2" class="mx-1">☆</span>
+              </button>
+              <button type="button" class="btn btn-lg p-0" onclick="setRating(3)" style="font-size:2rem;background:none;border:none">
+                <span id="star3" class="mx-1">☆</span>
+              </button>
+              <button type="button" class="btn btn-lg p-0" onclick="setRating(4)" style="font-size:2rem;background:none;border:none">
+                <span id="star4" class="mx-1">☆</span>
+              </button>
+              <button type="button" class="btn btn-lg p-0" onclick="setRating(5)" style="font-size:2rem;background:none;border:none">
+                <span id="star5" class="mx-1">☆</span>
+              </button>
+            </div>
+            <input type="hidden" name="rating" id="ratingValue" value="0"/>
+          </div>
+          
+          <!-- Feedback Comment -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Feedback (Optional)</label>
+            <textarea name="comment" class="form-control rounded-3" rows="3" placeholder="Tell us about your experience..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success px-4 rounded-pill fw-semibold">
+            <i class="bi bi-check-circle me-2"></i>Submit Feedback
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -675,6 +727,7 @@ function viewComplaint(id, title, desc, img, voice) {
   fetch(`/api/complaint/${id}/responses`)
     .then(r => r.json())
     .then(data => {
+      let isResolved = false;
       if (data.length > 0) {
         html += `<hr><h6 class="fw-bold text-success"><i class="bi bi-chat-left-dots me-1"></i>BMC Responses (${data.length})</h6>`;
         data.forEach(resp => {
@@ -684,11 +737,54 @@ function viewComplaint(id, title, desc, img, voice) {
           else if (resp.media_type==='audio') html += `<audio controls src="/uploads/${resp.media_path}" class="w-100 mt-1"></audio>`;
           html += `</div>`;
         });
+        isResolved = true;
       }
       document.getElementById('viewComplaintBody').innerHTML = html;
+      
+      // Add rating button if resolved
+      let actionHtml = '<button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Close</button>';
+      if (isResolved) {
+        actionHtml = `
+          <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-success rounded-pill" onclick="openRatingModal(${id})">
+            <i class="bi bi-star-fill me-2"></i>Rate Worker
+          </button>
+        `;
+      }
+      document.getElementById('complaintActions').innerHTML = actionHtml;
+      
       new bootstrap.Modal(document.getElementById('viewComplaintModal')).show();
     });
 }
+
+let _currentComplaintId = null;
+function openRatingModal(complaintId) {
+  _currentComplaintId = complaintId;
+  document.getElementById('ratingValue').value = 0;
+  document.getElementById('ratingForm').action = `/complaint/${complaintId}/rate`;
+  // Reset stars
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById('star' + i).textContent = '☆';
+  }
+  bootstrap.Modal.getInstance(document.getElementById('viewComplaintModal')).hide();
+  new bootstrap.Modal(document.getElementById('rateWorkerModal')).show();
+}
+
+function setRating(rating) {
+  document.getElementById('ratingValue').value = rating;
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById('star' + i).textContent = i <= rating ? '⭐' : '☆';
+  }
+}
+
+document.getElementById('ratingForm').addEventListener('submit', function(e) {
+  const rating = document.getElementById('ratingValue').value;
+  if (rating === '0' || rating == 0) {
+    e.preventDefault();
+    alert('Please select a star rating');
+    return false;
+  }
+});
 
 function toggleComment(postId) {
   const box = document.getElementById('commentBox-' + postId);

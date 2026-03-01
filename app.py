@@ -197,6 +197,80 @@ def init_db():
         FOREIGN KEY(sender_id)   REFERENCES users(id),
         FOREIGN KEY(receiver_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS worker_daily_scores (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        worker_id       INTEGER NOT NULL,
+        score_date      TEXT NOT NULL,
+        quick_resolution_points  INTEGER DEFAULT 0,
+        attendance_points         INTEGER DEFAULT 0,
+        feedback_points           INTEGER DEFAULT 0,
+        total_score               INTEGER DEFAULT 0,
+        created        TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(worker_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS badges (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT UNIQUE NOT NULL,
+        emoji       TEXT NOT NULL,
+        description TEXT NOT NULL,
+        icon_color  TEXT DEFAULT '#198754',
+        created     TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS worker_badges (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        worker_id   INTEGER NOT NULL,
+        badge_id    INTEGER NOT NULL,
+        earned_date TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(worker_id, badge_id),
+        FOREIGN KEY(worker_id) REFERENCES users(id),
+        FOREIGN KEY(badge_id) REFERENCES badges(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS feedback_ratings (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        complaint_id    INTEGER NOT NULL,
+        worker_id       INTEGER NOT NULL,
+        citizen_id      INTEGER NOT NULL,
+        rating          INTEGER NOT NULL,
+        comment         TEXT DEFAULT '',
+        created         TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(complaint_id) REFERENCES complaints(id),
+        FOREIGN KEY(worker_id) REFERENCES users(id),
+        FOREIGN KEY(citizen_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS worker_attendance (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        worker_id       INTEGER NOT NULL,
+        attendance_date TEXT NOT NULL,
+        is_present      INTEGER DEFAULT 1,
+        created         TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(worker_id, attendance_date),
+        FOREIGN KEY(worker_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_badges (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        name            TEXT NOT NULL UNIQUE,
+        emoji           TEXT NOT NULL,
+        description     TEXT NOT NULL,
+        award_condition TEXT NOT NULL,
+        created         TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS worker_daily_badges (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        worker_id       INTEGER NOT NULL,
+        badge_id        INTEGER NOT NULL,
+        badge_date      TEXT NOT NULL,
+        earned_at       TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(worker_id, badge_id, badge_date),
+        FOREIGN KEY(worker_id) REFERENCES users(id),
+        FOREIGN KEY(badge_id) REFERENCES daily_badges(id)
+    );
     """)
 
     # Seed users using INSERT OR IGNORE so real accounts survive Render restarts
@@ -238,6 +312,39 @@ def init_db():
         for m in modules:
             db.execute(
                 "INSERT INTO learning_modules (title,content,category,lang) VALUES (?,?,?,?)", m
+            )
+
+    # Seed badges
+    badges_count = db.execute("SELECT COUNT(*) as cnt FROM badges").fetchone()["cnt"]
+    if badges_count == 0:
+        badges = [
+            ("Fast Responder", "🔥", "Responded to 10+ complaints within 24 hours", "#ff6b6b"),
+            ("Cleanliness Champion", "🧹", "Resolved 25+ waste management complaints", "#4ecdc4"),
+            ("Problem Solver Pro", "🛠️", "Achieved 90%+ complaint resolution rate", "#45b7d1"),
+            ("Green Guardian", "🌱", "4+ weeks of perfect attendance record", "#51cf66"),
+            ("Top Worker of the Week", "🎖️", "Highest performance score in the week", "#ffd700"),
+            ("Community Officer", "👨‍💼", "Participated in 5+ community meetings", "#a78bfa"),
+            ("Photo Master", "📸", "Submitted evidence photos for 20+ complaints", "#60a5fa"),
+        ]
+        for badge in badges:
+            db.execute(
+                "INSERT INTO badges (name, emoji, description, icon_color) VALUES (?,?,?,?)", badge
+            )
+
+    # Seed daily badges
+    daily_badges_count = db.execute("SELECT COUNT(*) as cnt FROM daily_badges").fetchone()["cnt"]
+    if daily_badges_count == 0:
+        daily_badges = [
+            ("Daily Fast Responder", "⚡", "Resolved at least 1 complaint within the same day", "same_day_resolution"),
+            ("Task Completion Star", "⭐", "Completed all assigned tasks for the day", "all_tasks_done"),
+            ("Clean Day Champion", "🧹", "Handled 3+ waste-related complaints in one day", "three_complaints"),
+            ("Citizen Smile Badge", "😊", "Received a 5-star rating from a citizen today", "five_star_rating"),
+            ("Zero Pending Day", "✅", "Cleared all pending complaints by end of day", "zero_pending"),
+        ]
+        for db_badge in daily_badges:
+            db.execute(
+                "INSERT INTO daily_badges (name, emoji, description, award_condition) VALUES (?,?,?,?)", 
+                db_badge
             )
 
     db.commit()
@@ -288,6 +395,300 @@ def get_unread_count(db, user_id):
         "SELECT COUNT(*) as cnt FROM notifications WHERE user_id=? AND is_read=0", (user_id,)
     ).fetchone()
     return row["cnt"] if row else 0
+
+# ─────────────────────────── Gamification Helpers ───────────────────────────
+
+def calculate_worker_score(db, worker_id, score_date=None):
+    """Calculate daily performance score for a BMC worker."""
+    if score_date is None:
+        score_date = date.today().isoformat()
+    
+    score = 0
+    
+    # 1. Quick Resolution Points: +5 for each complaint resolved same day
+    quick_res = db.execute(
+        """SELECT COUNT(*) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=?
+           AND DATE(r.created)=?
+           AND c.status='resolved'
+           AND DATE(c.updated)=DATE(r.created)""",
+        (worker_id, score_date)
+    ).fetchone()["cnt"]
+    quick_resolution_points = quick_res * 5
+    score += quick_resolution_points
+    
+    # 2. Attendance Points: +10 for perfect attendance
+    attendance = db.execute(
+        "SELECT is_present FROM worker_attendance WHERE worker_id=? AND attendance_date=?",
+        (worker_id, score_date)
+    ).fetchone()
+    attendance_points = 10 if (attendance and attendance["is_present"]) else 0
+    score += attendance_points
+    
+    # 3. Feedback Points: +2 for each 5-star feedback, +1 per 4-star
+    feedback = db.execute(
+        """SELECT AVG(rating) as avg_rating, COUNT(*) as cnt FROM feedback_ratings
+           WHERE worker_id=? AND DATE(created)=?""",
+        (worker_id, score_date)
+    ).fetchone()
+    feedback_points = 0
+    if feedback and feedback["cnt"] > 0:
+        avg_rating = feedback["avg_rating"]
+        feedback_points = int(feedback["cnt"] * (avg_rating / 5.0) * 5)
+    score += feedback_points
+    
+    # Save to database
+    db.execute(
+        """INSERT OR REPLACE INTO worker_daily_scores 
+           (worker_id, score_date, quick_resolution_points, attendance_points, feedback_points, total_score)
+           VALUES (?,?,?,?,?,?)""",
+        (worker_id, score_date, quick_resolution_points, attendance_points, feedback_points, score)
+    )
+    db.commit()
+    return score
+
+def get_weekly_performance_score(db, worker_id):
+    """Get aggregated weekly performance score."""
+    week_start = (date.today() - timedelta(days=7)).isoformat()
+    row = db.execute(
+        """SELECT SUM(total_score) as total FROM worker_daily_scores
+           WHERE worker_id=? AND score_date >= ?""",
+        (worker_id, week_start)
+    ).fetchone()
+    return row["total"] or 0
+
+def award_badge(db, worker_id, badge_name):
+    """Award a badge to a worker if not already earned."""
+    badge = db.execute("SELECT id FROM badges WHERE name=?", (badge_name,)).fetchone()
+    if not badge:
+        return False
+    
+    existing = db.execute(
+        "SELECT id FROM worker_badges WHERE worker_id=? AND badge_id=?",
+        (worker_id, badge["id"])
+    ).fetchone()
+    
+    if not existing:
+        db.execute(
+            "INSERT INTO worker_badges (worker_id, badge_id) VALUES (?,?)",
+            (worker_id, badge["id"])
+        )
+        db.commit()
+        add_notification(db, worker_id, f"🎉 You earned the '{badge_name}' badge!", "achievement")
+        return True
+    return False
+
+def check_and_award_badges(db, worker_id):
+    """Check all badge conditions and award if earned."""
+    # Fast Responder: 10+ complaints resolved in 24 hours
+    fast_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND c.status='resolved'
+           AND JULIANDAY(c.updated) - JULIANDAY(c.created) < 1""",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if fast_count >= 10:
+        award_badge(db, worker_id, "Fast Responder")
+    
+    # Cleanliness Champion: 25+ complaints resolved
+    resolved_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND c.status='resolved'""",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if resolved_count >= 25:
+        award_badge(db, worker_id, "Cleanliness Champion")
+    
+    # Problem Solver Pro: 90%+ resolution rate
+    total_responses = db.execute(
+        "SELECT COUNT(*) as cnt FROM responses WHERE responder_id=?",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if total_responses >= 5:
+        resolution_rate = (resolved_count / total_responses) * 100
+        if resolution_rate >= 90:
+            award_badge(db, worker_id, "Problem Solver Pro")
+    
+    # Green Guardian: 28 days of perfect attendance
+    attendance_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM worker_attendance
+           WHERE worker_id=? AND is_present=1
+           AND attendance_date >= datetime('now', '-28 days')""",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if attendance_count >= 28:
+        award_badge(db, worker_id, "Green Guardian")
+    
+    # Community Officer: 5+ meeting participations
+    meetings_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM meetings
+           WHERE organizer_id=?""",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if meetings_count >= 5:
+        award_badge(db, worker_id, "Community Officer")
+    
+    # Photo Master: 20+ complaints with evidence photos
+    photo_count = db.execute(
+        """SELECT COUNT(DISTINCT c.id) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND (r.media_type='image' OR c.image_path!='')""",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if photo_count >= 20:
+        award_badge(db, worker_id, "Photo Master")
+
+def get_top_worker_of_week(db, ward=None):
+    """Get the top performing worker for the week."""
+    week_start = (date.today() - timedelta(days=7)).isoformat()
+    query = """SELECT u.id, u.name, u.ward, SUM(ws.total_score) as weekly_score
+               FROM worker_daily_scores ws
+               JOIN users u ON ws.worker_id=u.id
+               WHERE ws.score_date >= ? AND u.role='bmc'"""
+    params = [week_start]
+    
+    if ward:
+        query += " AND u.ward=?"
+        params.append(ward)
+    
+    query += " GROUP BY u.id ORDER BY weekly_score DESC LIMIT 1"
+    return db.execute(query, params).fetchone()
+
+def get_worker_badges(db, worker_id):
+    """Get all badges earned by a worker."""
+    return db.execute(
+        """SELECT b.* FROM badges b
+           JOIN worker_badges wb ON b.id=wb.badge_id
+           WHERE wb.worker_id=?
+           ORDER BY wb.earned_date DESC""",
+        (worker_id,)
+    ).fetchall()
+
+# ─────────────────────────── Daily Badges Functions ───────────────────────────
+
+def award_daily_badge(db, worker_id, badge_name, badge_date=None):
+    """Award a daily badge to a worker for a specific date."""
+    if badge_date is None:
+        badge_date = date.today().isoformat()
+    
+    badge = db.execute("SELECT id FROM daily_badges WHERE name=?", (badge_name,)).fetchone()
+    if not badge:
+        return False
+    
+    existing = db.execute(
+        "SELECT id FROM worker_daily_badges WHERE worker_id=? AND badge_id=? AND badge_date=?",
+        (worker_id, badge["id"], badge_date)
+    ).fetchone()
+    
+    if not existing:
+        db.execute(
+            "INSERT INTO worker_daily_badges (worker_id, badge_id, badge_date) VALUES (?,?,?)",
+            (worker_id, badge["id"], badge_date)
+        )
+        db.commit()
+        add_notification(db, worker_id, f"🎉 Daily Achievement: '{badge_name}' earned today!", "daily_badge")
+        return True
+    return False
+
+def get_today_daily_badges(db, worker_id, check_date=None):
+    """Get all daily badges earned by a worker for a specific date."""
+    if check_date is None:
+        check_date = date.today().isoformat()
+    
+    return db.execute(
+        """SELECT db.* FROM daily_badges db
+           JOIN worker_daily_badges wb ON db.id=wb.badge_id
+           WHERE wb.worker_id=? AND wb.badge_date=?
+           ORDER BY wb.earned_at DESC""",
+        (worker_id, check_date)
+    ).fetchall()
+
+def check_and_award_daily_badges(db, worker_id, check_date=None):
+    """Check all daily badge criteria and award applicable badges."""
+    if check_date is None:
+        check_date = date.today().isoformat()
+    
+    # 1. Daily Fast Responder: Resolved at least 1 complaint same day
+    fast_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND c.status='resolved'
+           AND DATE(c.updated)=? AND DATE(c.created)=?""",
+        (worker_id, check_date, check_date)
+    ).fetchone()["cnt"]
+    if fast_count >= 1:
+        award_daily_badge(db, worker_id, "Daily Fast Responder", check_date)
+    
+    # 2. Task Completion Star: All assigned tasks done (we'll check if they have 0 pending)
+    # For now, we'll consider it done if they resolved at least 1 complaint today
+    if fast_count >= 1:
+        # Check if they have no pending assignments
+        pending = db.execute(
+            """SELECT COUNT(*) as cnt FROM responses r
+               JOIN complaints c ON r.complaint_id=c.id
+               WHERE r.responder_id=? AND c.status='pending'
+               AND DATE(c.created)=?""",
+            (worker_id, check_date)
+        ).fetchone()["cnt"]
+        if pending == 0 and fast_count > 0:
+            award_daily_badge(db, worker_id, "Task Completion Star", check_date)
+    
+    # 3. Clean Day Champion: Handled 3+ waste-related complaints in one day
+    waste_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND DATE(r.created)=?
+           AND c.category IN ('garbage', 'littering', 'ewaste', 'drainage')""",
+        (worker_id, check_date)
+    ).fetchone()["cnt"]
+    if waste_count >= 3:
+        award_daily_badge(db, worker_id, "Clean Day Champion", check_date)
+    
+    # 4. Citizen Smile Badge: Received 5-star rating today
+    five_star = db.execute(
+        """SELECT COUNT(*) as cnt FROM feedback_ratings
+           WHERE worker_id=? AND rating=5 AND DATE(created)=?""",
+        (worker_id, check_date)
+    ).fetchone()["cnt"]
+    if five_star >= 1:
+        award_daily_badge(db, worker_id, "Citizen Smile Badge", check_date)
+    
+    # 5. Zero Pending Day: No pending complaints at end of day
+    pending_count = db.execute(
+        """SELECT COUNT(*) as cnt FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND c.status='pending'""",
+        (worker_id,)
+    ).fetchone()["cnt"]
+    if pending_count == 0:
+        award_daily_badge(db, worker_id, "Zero Pending Day", check_date)
+
+def get_daily_badges_summary(db, worker_id):
+    """Get today's daily badges and stats for dashboard display."""
+    today = date.today().isoformat()
+    
+    daily_badges = get_today_daily_badges(db, worker_id, today)
+    
+    # Get today's stats
+    stats = db.execute(
+        """SELECT 
+           SUM(CASE WHEN c.status='resolved' THEN 1 ELSE 0 END) as resolved_today,
+           SUM(CASE WHEN c.status='in_progress' THEN 1 ELSE 0 END) as in_progress_today,
+           SUM(CASE WHEN c.status='pending' THEN 1 ELSE 0 END) as pending_today,
+           COUNT(*) as total_responses_today
+           FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=? AND DATE(r.created)=?""",
+        (worker_id, today)
+    ).fetchone()
+    
+    return {
+        "badges": [dict(b) for b in daily_badges],
+        "stats": dict(stats) if stats else {"resolved_today": 0, "in_progress_today": 0, "pending_today": 0, "total_responses_today": 0}
+    }
 
 # ─────────────────────────── Auth Routes ───────────────────────────
 
@@ -576,9 +977,212 @@ def respond_complaint(cid):
         if new_status == "resolved":
             db.execute("UPDATE users SET points=points+20 WHERE id=?", (complaint["user_id"],))
 
+    # Check for daily badges
+    check_and_award_daily_badges(db, uid)
+
     db.commit()
     flash("Response submitted successfully.", "success")
     return redirect(url_for("bmc_dashboard"))
+
+@app.route("/complaint/<int:cid>/rate", methods=["POST"])
+@login_required
+@role_required("resident")
+def rate_complaint(cid):
+    """Resident rates BMC worker's response."""
+    db = get_db()
+    uid = session["user_id"]
+    
+    rating = request.form.get("rating", 0, type=int)
+    comment = request.form.get("comment", "").strip()
+    
+    complaint = db.execute("SELECT * FROM complaints WHERE id=?", (cid,)).fetchone()
+    if not complaint or complaint["user_id"] != uid:
+        flash("Invalid complaint.", "danger")
+        return redirect(url_for("index"))
+    
+    # Get the worker who responded
+    response = db.execute(
+        "SELECT responder_id FROM responses WHERE complaint_id=? ORDER BY created DESC LIMIT 1",
+        (cid,)
+    ).fetchone()
+    
+    if response:
+        worker_id = response["responder_id"]
+        db.execute(
+            """INSERT INTO feedback_ratings (complaint_id, worker_id, citizen_id, rating, comment)
+               VALUES (?,?,?,?,?)""",
+            (cid, worker_id, uid, rating, comment)
+        )
+        
+        # Calculate score and check for badges
+        calculate_worker_score(db, worker_id, date.today().isoformat())
+        check_and_award_badges(db, worker_id)
+        check_and_award_daily_badges(db, worker_id)
+        
+        db.commit()
+        flash("Thank you for your feedback!", "success")
+    
+    return redirect(url_for("index"))
+
+@app.route("/worker/attendance", methods=["POST"])
+@login_required
+@role_required("bmc")
+def mark_attendance():
+    """Mark attendance for BMC worker."""
+    db = get_db()
+    uid = session["user_id"]
+    
+    is_present = request.form.get("is_present", 1, type=int)
+    attendance_date = request.form.get("date", date.today().isoformat())
+    
+    db.execute(
+        """INSERT OR REPLACE INTO worker_attendance (worker_id, attendance_date, is_present)
+           VALUES (?,?,?)""",
+        (uid, attendance_date, is_present)
+    )
+    
+    # Recalculate score
+    calculate_worker_score(db, uid, attendance_date)
+    check_and_award_badges(db, uid)
+    
+    db.commit()
+    return jsonify({"status": "ok"})
+
+@app.route("/api/worker/<int:worker_id>/scorecard")
+def api_worker_scorecard(worker_id):
+    """Get worker's performance scorecard."""
+    db = get_db()
+    
+    # Weekly score
+    weekly_score = get_weekly_performance_score(db, worker_id)
+    
+    # Daily scores for the week
+    week_start = (date.today() - timedelta(days=7)).isoformat()
+    daily_scores = db.execute(
+        """SELECT score_date, total_score, quick_resolution_points, attendance_points, feedback_points
+           FROM worker_daily_scores
+           WHERE worker_id=? AND score_date >= ?
+           ORDER BY score_date DESC""",
+        (worker_id, week_start)
+    ).fetchall()
+    
+    # Badges
+    badges = get_worker_badges(db, worker_id)
+    badges_list = [{"name": b["name"], "emoji": b["emoji"], "description": b["description"]} for b in badges]
+    
+    # Feedback ratings
+    feedback = db.execute(
+        """SELECT AVG(rating) as avg_rating, COUNT(*) as total_ratings
+           FROM feedback_ratings
+           WHERE worker_id=?""",
+        (worker_id,)
+    ).fetchone()
+    
+    avg_rating = feedback["avg_rating"] or 0
+    total_ratings = feedback["total_ratings"] or 0
+    
+    # Complaint stats
+    stats = db.execute(
+        """SELECT COUNT(*) as total, 
+                  SUM(CASE WHEN status='resolved' THEN 1 ELSE 0 END) as resolved,
+                  SUM(CASE WHEN status='in_progress' THEN 1 ELSE 0 END) as in_progress,
+                  SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) as pending
+           FROM responses r
+           JOIN complaints c ON r.complaint_id=c.id
+           WHERE r.responder_id=?""",
+        (worker_id,)
+    ).fetchone()
+    
+    return jsonify({
+        "weekly_score": weekly_score,
+        "daily_scores": [dict(d) for d in daily_scores],
+        "badges": badges_list,
+        "feedback": {
+            "average_rating": round(avg_rating, 1) if avg_rating else 0,
+            "total_ratings": total_ratings,
+            "stars": "⭐" * int(avg_rating) if avg_rating else ""
+        },
+        "complaint_stats": dict(stats) if stats else {"total": 0, "resolved": 0, "in_progress": 0, "pending": 0}
+    })
+
+@app.route("/api/workers/leaderboard")
+def api_workers_leaderboard():
+    """Get BMC workers leaderboard."""
+    db = get_db()
+    
+    week_start = (date.today() - timedelta(days=7)).isoformat()
+    workers = db.execute(
+        """SELECT u.id, u.name, u.ward, SUM(ws.total_score) as weekly_score, 
+                  COUNT(DISTINCT wb.badge_id) as badge_count
+           FROM users u
+           LEFT JOIN worker_daily_scores ws ON u.id=ws.worker_id AND ws.score_date >= ?
+           LEFT JOIN worker_badges wb ON u.id=wb.worker_id
+           WHERE u.role='bmc'
+           GROUP BY u.id
+           ORDER BY weekly_score DESC LIMIT 10""",
+        (week_start,)
+    ).fetchall()
+    
+    return jsonify([dict(w) for w in workers])
+
+@app.route("/api/worker/top-of-week")
+def api_top_worker_of_week():
+    """Get top worker of the week."""
+    db = get_db()
+    ward = request.args.get("ward")
+    
+    top_worker = get_top_worker_of_week(db, ward)
+    
+    if top_worker:
+        top_worker = dict(top_worker)
+        badges = get_worker_badges(db, top_worker["id"])
+        top_worker["badges"] = [{"name": b["name"], "emoji": b["emoji"]} for b in badges]
+    
+    return jsonify(top_worker)
+
+@app.route("/api/worker/<int:worker_id>/daily-badges")
+@login_required
+def api_worker_daily_badges(worker_id):
+    """Get today's daily badges for a worker."""
+    db = get_db()
+    
+    # Get current user's daily badges if they're checking their own
+    if session.get("user_id") != worker_id and session.get("role") != "ngo":
+        return jsonify({"error": "Unauthorized"}), 403
+    
+    summary = get_daily_badges_summary(db, worker_id)
+    return jsonify(summary)
+
+@app.route("/api/worker/<int:worker_id>/check-daily-badges", methods=["POST"])
+@login_required
+@role_required("bmc", "ngo")
+def api_check_daily_badges(worker_id):
+    """Manually trigger daily badge check (for admin/ngo). Badges auto-check on responses."""
+    db = get_db()
+    
+    # Only allow if is admin/ngo or checking own badges
+    if session.get("role") == "bmc" and session.get("user_id") != worker_id:
+        return jsonify({"error": "Can only check your own badges"}), 403
+    
+    check_and_award_daily_badges(db, worker_id)
+    summary = get_daily_badges_summary(db, worker_id)
+    
+    return jsonify({"status": "checked", "summary": summary})
+
+@app.route("/admin/backfill-badges")
+@login_required
+@role_required("ngo")
+def admin_backfill_badges():
+    """Run through all BMC workers and award any badges they have already earned."""
+    db = get_db()
+    workers = db.execute("SELECT id FROM users WHERE role='bmc'").fetchall()
+    total = 0
+    for w in workers:
+        wid = w["id"]
+        check_and_award_badges(db, wid)
+        check_and_award_daily_badges(db, wid)
+        total += 1
+    return jsonify({"status": "done", "workers_processed": total})
 
 @app.route("/meeting/schedule", methods=["POST"])
 @login_required
