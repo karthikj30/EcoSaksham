@@ -956,6 +956,9 @@ def community():
         if row:
             last_msg_by_peer[peer["id"]] = {"message": row["message"], "created": row["created"]}
 
+    # Convert Row objects to plain dicts so Jinja |tojson works
+    nearby = [dict(u) for u in nearby]
+
     unread  = get_unread_count(db, uid)
     notifications = db.execute(
         "SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 20", (uid,)

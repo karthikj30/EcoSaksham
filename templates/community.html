@@ -54,7 +54,7 @@
                   {{ user.ward or 'N/A' }} · ~2.5 km
                 </span>
               </div>
-              {% if last_msg_by_peer[user.id] is defined %}
+              {% if user.id in last_msg_by_peer %}
               <div class="last-msg" id="lastmsg-{{ user.id }}">
                 {{ last_msg_by_peer[user.id]['message'][:40] }}{% if last_msg_by_peer[user.id]['message']|length > 40 %}…{% endif %}
               </div>
