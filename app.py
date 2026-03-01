@@ -199,19 +199,19 @@ def init_db():
     );
     """)
 
-    # Seed demo users if empty
-    existing = db.execute("SELECT COUNT(*) as cnt FROM users").fetchone()["cnt"]
-    if existing == 0:
-        demo_users = [
-            ("Priya Sharma",       "resident@demo.com",          "demo123",    "resident", 120, "Ward 5", "9876543210"),
-            ("Raj Kumar",          "bmc@demo.com",               "demo123",    "bmc",      0,   "Ward 5", "9876543211"),
-            ("Anjali Mehta",       "ngo@demo.com",               "demo123",    "ngo",      0,   "All",    "9876543212"),
-            ("Karthik Janardhan",  "karthikjanardhan5@gmail.com","karthik2005","resident", 0,   "Ward 1", ""),
-        ]
-        for u in demo_users:
-            db.execute(
-                "INSERT INTO users (name,email,password,role,points,ward,phone) VALUES (?,?,?,?,?,?,?)", u
-            )
+    # Seed users using INSERT OR IGNORE so real accounts survive Render restarts
+    seed_users = [
+        ("Priya Sharma",       "resident@demo.com",          "demo123",    "resident", 120, "Ward 5",      "9876543210"),
+        ("Raj Kumar",          "bmc@demo.com",               "demo123",    "bmc",      0,   "Ward 5",      "9876543211"),
+        ("Anjali Mehta",       "ngo@demo.com",               "demo123",    "ngo",      0,   "All",         "9876543212"),
+        ("Karthik Janardhan",  "karthikjanardhan5@gmail.com","karthik2005","resident", 0,   "Borivali East","8850945234"),
+        ("BMC",                "bmc@borivali.com",           "123456",     "bmc",      0,   "Borivali East","1234567890"),
+        ("Anushka",            "akotal07@gmail.com",         "anushka2005","resident", 0,   "Borivali East","9930021383"),
+    ]
+    for u in seed_users:
+        db.execute(
+            "INSERT OR IGNORE INTO users (name,email,password,role,points,ward,phone) VALUES (?,?,?,?,?,?,?)", u
+        )
 
     # Seed learning modules
     modules_count = db.execute("SELECT COUNT(*) as cnt FROM learning_modules").fetchone()["cnt"]
