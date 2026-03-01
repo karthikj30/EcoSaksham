@@ -93,6 +93,42 @@
     </div>
   </div>
 
+  <!-- ══ COMPLAINT HEATMAP / SPOT MAP ══ -->
+  <div class="dash-card rounded-4 mb-4">
+    <div class="dash-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span><i class="bi bi-map-fill me-2"></i>Complaint Spot Map <span class="badge bg-warning text-dark ms-2 rounded-pill" style="font-size:0.65rem">Live</span></span>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <!-- Filter buttons -->
+        <div class="btn-group btn-group-sm" role="group" id="hmFilterGroup">
+          <button type="button" class="btn btn-outline-secondary active rounded-start-pill" data-filter="all" onclick="filterHeatmap('all',this)">All</button>
+          <button type="button" class="btn btn-outline-danger" data-filter="pending" onclick="filterHeatmap('pending',this)">Pending</button>
+          <button type="button" class="btn btn-outline-warning" data-filter="in_progress" onclick="filterHeatmap('in_progress',this)">In Progress</button>
+          <button type="button" class="btn btn-outline-success rounded-end-pill" data-filter="resolved" onclick="filterHeatmap('resolved',this)">Resolved</button>
+        </div>
+        <!-- View toggle -->
+        <div class="btn-group btn-group-sm ms-1" role="group">
+          <button type="button" class="btn btn-outline-secondary active rounded-start-pill" id="hmHeatBtn" onclick="setHeatmapView('heat',this)"><i class="bi bi-fire me-1"></i>Heat</button>
+          <button type="button" class="btn btn-outline-secondary rounded-end-pill" id="hmPinBtn" onclick="setHeatmapView('pins',this)"><i class="bi bi-geo-alt-fill me-1"></i>Pins</button>
+        </div>
+      </div>
+    </div>
+    <div class="p-3 pb-2">
+      <!-- Legend -->
+      <div class="d-flex gap-3 flex-wrap mb-2" style="font-size:0.74rem">
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#e53935;vertical-align:middle;margin-right:4px"></span>Pending</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#fb8c00;vertical-align:middle;margin-right:4px"></span>In Progress</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#43a047;vertical-align:middle;margin-right:4px"></span>Resolved</span>
+        <span class="ms-auto text-muted" id="hmCountLabel">Loading…</span>
+      </div>
+      <div id="complaintHeatmap" style="height:360px;border-radius:12px;background:#e8f5e9;position:relative;z-index:0"></div>
+      <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-1" style="font-size:0.74rem;color:#78909c">
+        <span><i class="bi bi-info-circle me-1"></i>Only complaints with GPS location appear on the map. Use "New Complaint" → auto-detect location to add yours.</span>
+        <button class="btn btn-link btn-sm text-success p-0 text-decoration-none" onclick="resetHeatmapView()" style="font-size:0.74rem"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset View</button>
+      </div>
+    </div>
+  </div>
+  <!-- /COMPLAINT HEATMAP -->
+
   <div class="row g-4">
     <!-- LEFT COLUMN -->
     <div class="col-lg-8">
@@ -704,4 +740,89 @@ function addToCalendar() {
   window.open(url, '_blank');
 }
 </script>
+
+<!-- ══ COMPLAINT SPOT MAP / HEATMAP ══ -->
+<script>
+// Leaflet is loaded synchronously before this block by base.html
+window.addEventListener('load', function () {
+  var hmMap = null, heatLayer = null, pinsLayer = null;
+  var allPoints = [], currentFilter = 'all', currentView = 'heat';
+  var STATUS_COLOR = { pending:'#e53935', in_progress:'#fb8c00', resolved:'#43a047' };
+  var STATUS_EMOJI = { pending:'🔴', in_progress:'🟠', resolved:'🟢' };
+
+  function mkIcon(status) {
+    var color = STATUS_COLOR[status] || '#757575';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="36" viewBox="0 0 26 36">'
+      + '<path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 23 13 23S26 22.75 26 13C26 5.82 20.18 0 13 0z" fill="' + color + '" stroke="white" stroke-width="2"/>'
+      + '<circle cx="13" cy="13" r="5" fill="white"/></svg>';
+    return L.divIcon({ html: svg, iconSize:[26,36], iconAnchor:[13,36], popupAnchor:[0,-36], className:'' });
+  }
+
+  function escHtml(s) { var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+  function initMap() {
+    var el = document.getElementById('complaintHeatmap');
+    if (!el || hmMap) return;
+    hmMap = L.map('complaintHeatmap', { zoomControl: true }).setView([19.2334, 72.8595], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
+    }).addTo(hmMap);
+    pinsLayer = L.layerGroup().addTo(hmMap);
+    hmMap.invalidateSize();
+    setTimeout(function(){ if(hmMap) hmMap.invalidateSize(); }, 100);
+    setTimeout(function(){ if(hmMap) hmMap.invalidateSize(); }, 500);
+    setTimeout(function(){ if(hmMap) hmMap.invalidateSize(); }, 1000);
+    fetch('/api/complaints/heatmap')
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        allPoints = data.points || [];
+        renderMap();
+      })
+      .catch(function(){ var l=document.getElementById('hmCountLabel'); if(l) l.textContent='Map unavailable'; });
+  }
+
+  function renderMap() {
+    if (!hmMap) return;
+    var pts = currentFilter==='all' ? allPoints : allPoints.filter(function(p){ return p.status===currentFilter; });
+    var lbl = document.getElementById('hmCountLabel');
+    if (lbl) lbl.textContent = pts.length + ' complaint' + (pts.length!==1?'s':'') + ' plotted';
+    if (heatLayer) { hmMap.removeLayer(heatLayer); heatLayer=null; }
+    pinsLayer.clearLayers();
+    if (!pts.length) { if(lbl) lbl.textContent='No GPS complaints match this filter'; return; }
+    if (currentView === 'heat') {
+      var hd = pts.map(function(p){ return [p.latitude, p.longitude, p.status==='pending'?1:p.status==='in_progress'?0.6:0.3]; });
+      heatLayer = L.heatLayer(hd, { radius:30, blur:20, maxZoom:17, gradient:{0.2:'#43a047',0.5:'#fb8c00',0.8:'#ef5350',1.0:'#b71c1c'} }).addTo(hmMap);
+    } else {
+      pts.forEach(function(p){
+        L.marker([p.latitude,p.longitude],{icon:mkIcon(p.status)})
+          .bindPopup('<b>'+(STATUS_EMOJI[p.status]||'📍')+' '+escHtml(p.title)+'</b><br><small>'+escHtml(p.ward||'')+' · '+escHtml(p.category||'')+'</small><br><small>'+escHtml(p.status||'')+'</small>')
+          .addTo(pinsLayer);
+      });
+    }
+  }
+
+  window.filterHeatmap = function(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('#hmFilterGroup button').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    renderMap();
+  };
+  window.setHeatmapView = function(view, btn) {
+    currentView = view;
+    var hb=document.getElementById('hmHeatBtn'), pb=document.getElementById('hmPinBtn');
+    if(hb) hb.classList.toggle('active', view==='heat');
+    if(pb) pb.classList.toggle('active', view==='pins');
+    renderMap();
+  };
+  window.resetHeatmapView = function() {
+    if (hmMap) hmMap.setView([19.2334, 72.8595], 13);
+  };
+
+  initMap();
+  setTimeout(function(){ if(hmMap) hmMap.invalidateSize(); }, 600);
+});
+</script>
+<!-- /COMPLAINT SPOT MAP -->
+
 {% endblock %}
+

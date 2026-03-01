@@ -750,6 +750,29 @@ def api_leaderboard():
     ).fetchall()
     return jsonify([dict(r) for r in rows])
 
+@app.route("/api/complaints/heatmap")
+def api_complaints_heatmap():
+    """Return complaint geo-data for the heatmap / spot map visualisation."""
+    db = get_db()
+    rows = db.execute(
+        """SELECT id, title, category, status, ward, latitude, longitude, created
+           FROM complaints
+           WHERE latitude != 0 AND longitude != 0
+           ORDER BY created DESC"""
+    ).fetchall()
+    # Also include complaints without GPS – place them on a default ward point
+    # so the map is still useful even with no GPS data.
+    no_gps = db.execute(
+        """SELECT id, title, category, status, ward, latitude, longitude, created
+           FROM complaints
+           WHERE latitude = 0 AND longitude = 0
+           ORDER BY created DESC LIMIT 200"""
+    ).fetchall()
+    return jsonify({
+        "points": [dict(r) for r in rows],
+        "no_gps": [dict(r) for r in no_gps],
+    })
+
 @app.route("/api/tts", methods=["POST"])
 @login_required
 def tts_stub():
