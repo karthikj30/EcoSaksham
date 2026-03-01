@@ -453,3 +453,60 @@ document.addEventListener('change', (e) => {
     }
   }
 });
+
+/* ══════════════════════════════════
+   13. ANDROID FORM KEY + TOUCH HELPERS
+══════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  const complaintModal = document.getElementById('complaintModal');
+  if (!complaintModal) return;
+
+  complaintModal.addEventListener('shown.bs.modal', () => {
+    const titleInput = complaintModal.querySelector('input[name="title"]');
+    if (titleInput) titleInput.focus();
+  });
+
+  const complaintForm = complaintModal.querySelector('form[action="/complaint/new"]');
+  if (!complaintForm) return;
+
+  complaintForm.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (target.tagName === 'TEXTAREA') return;
+
+    e.preventDefault();
+    const fields = Array.from(
+      complaintForm.querySelectorAll('input, select, textarea, button')
+    ).filter((el) => {
+      if (!(el instanceof HTMLElement)) return false;
+      if (el.hasAttribute('disabled')) return false;
+      const hidden = el.getAttribute('type') === 'hidden';
+      return !hidden && el.offsetParent !== null;
+    });
+
+    const currentIndex = fields.indexOf(target);
+    const next = fields[currentIndex + 1];
+    if (next && next instanceof HTMLElement) {
+      next.focus();
+      if (typeof next.scrollIntoView === 'function') {
+        next.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    } else {
+      complaintForm.requestSubmit();
+    }
+  });
+
+  ['imageUpload', 'voiceUpload'].forEach((id) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+
+    ['focus', 'click'].forEach((eventName) => {
+      input.addEventListener(eventName, () => {
+        if (typeof input.scrollIntoView === 'function') {
+          input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+    });
+  });
+});

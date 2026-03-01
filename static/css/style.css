@@ -314,6 +314,17 @@ a:hover { text-decoration: none; }
   width: 18px; border-radius: 3px;
 }
 
+#complaintModal .modal-dialog-scrollable .modal-body {
+  -webkit-overflow-scrolling: touch;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+#complaintModal .modal-content {
+  touch-action: pan-y;
+}
+
 /* ══════════════════════════════════
    MODULE CARD
 ══════════════════════════════════ */
