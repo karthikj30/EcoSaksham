@@ -316,6 +316,17 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/i18n.js"></script>
+<style>
+.login-lang { position:fixed;top:14px;right:16px;z-index:999;display:flex;gap:6px; }
+.login-lang .lang-btn { background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:20px;padding:3px 10px;font-size:0.75rem;font-weight:600;cursor:pointer;transition:all .2s; }
+.login-lang .lang-btn:hover,.login-lang .lang-btn.active { background:#fff;color:#2e7d32; }
+</style>
+<div class="login-lang">
+  <button class="lang-btn" data-lang="en">EN</button>
+  <button class="lang-btn" data-lang="hi">HI</button>
+  <button class="lang-btn" data-lang="mr">MR</button>
+</div>
 <script>
 const roleMeta = {
   resident: {
