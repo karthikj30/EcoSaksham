@@ -344,6 +344,7 @@ let currentPeer   = null;   // { id, name, role }
 let oldestMsgId   = 999999999;
 let socket        = null;
 let currentRoom   = null;
+const seenMsgIds  = new Set();  // dedup guard for double-delivery
 
 // ── Nearby users data (from server) ──
 const NEARBY = {
@@ -360,7 +361,11 @@ socket.on("connect", () => {
 });
 
 socket.on("dm_message", data => {
-  // Only show if it's the active conversation
+  // Dedup: personal room + DM room both fire this event for the sender
+  if (seenMsgIds.has(data.id)) return;
+  seenMsgIds.add(data.id);
+
+  // Only show bubble if this is the active conversation
   if (currentPeer && (data.sender_id == currentPeer.id || data.sender_id == MY_UID)) {
     appendBubble(data);
     scrollBottom();

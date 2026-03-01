@@ -857,6 +857,13 @@ def chat():
 
 # SocketIO events ─────────────────────────────────────────────
 
+@socketio.on("connect")
+def on_connect():
+    """Auto-join each user into their personal notification room on connect."""
+    uid = session.get("user_id")
+    if uid:
+        join_room(f"user_{uid}")
+
 @socketio.on("join")
 def on_join(data):
     room = data.get("room", "general")
@@ -1036,7 +1043,7 @@ def dm_send(data):
     db.close()
 
     room = f"dm_{min(uid, peer_id)}_{max(uid, peer_id)}"
-    emit("dm_message", {
+    payload = {
         "id":          msg_id,
         "sender_id":   uid,
         "receiver_id": peer_id,
@@ -1044,7 +1051,12 @@ def dm_send(data):
         "sender_role": session.get("role", "resident"),
         "message":     message,
         "created":     created,
-    }, to=room)
+    }
+    # Deliver to everyone in the DM room (includes sender via include_self=True)
+    emit("dm_message", payload, to=room, include_self=True)
+    # Also deliver to the receiver's personal room in case they haven't
+    # opened this chat yet (they are always auto-joined to user_{id} on connect)
+    emit("dm_message", payload, to=f"user_{peer_id}")
 
 # ─────────────────────────── PDF Report Generation ───────────────────────────
 
