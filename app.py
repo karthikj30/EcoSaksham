@@ -207,6 +207,8 @@ def init_db():
         ("Karthik Janardhan",  "karthikjanardhan5@gmail.com","karthik2005","resident", 0,   "Borivali East","8850945234"),
         ("BMC",                "bmc@borivali.com",           "123456",     "bmc",      0,   "Borivali East","1234567890"),
         ("Anushka",            "akotal07@gmail.com",         "anushka2005","resident", 0,   "Borivali East","9930021383"),
+        ("Stash Lopes",        "stashlopes27@gmail.com",     "stash2005",  "bmc",      0,   "Borivali East","8356081742"),
+        ("Riya Vishwakarma",   "riyav1108@gmail.com",        "riya2005",   "ngo",      0,   "Borivali East","8169510021"),
     ]
     for u in seed_users:
         db.execute(
