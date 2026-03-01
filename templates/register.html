@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Create Account | EcoSaksham</title>
+  <link rel="manifest" href="/static/manifest.json"/>
+  <meta name="theme-color" content="#2e7d32"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+  <style>
+    body { font-family:'Poppins',sans-serif; min-height:100vh; background:#f5f9f5; overflow-x:hidden; }
+
+    .reg-wrapper {
+      min-height: 100vh;
+      display: flex; align-items: stretch;
+    }
+
+    /* ── Left panel ── */
+    .reg-left {
+      background: linear-gradient(160deg,#1b5e20,#2e7d32,#388e3c);
+      padding: 3rem 2.5rem;
+      display: flex; flex-direction: column;
+      justify-content: center;
+      min-width: 360px;
+      position: relative; overflow: hidden;
+    }
+    .reg-left::before {
+      content:'🌿'; position:absolute; bottom:-30px; right:-20px;
+      font-size:10rem; opacity:0.06;
+    }
+    .reg-left::after {
+      content:'♻'; position:absolute; top:30px; right:30px;
+      font-size:5rem; opacity:0.07;
+    }
+
+    .reg-brand {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-weight:700; font-size:1.2rem; color:#fff;
+      text-decoration: none; margin-bottom: 2rem;
+    }
+    .reg-brand .leaf {
+      width:32px; height:32px;
+      background:rgba(255,255,255,0.2); border-radius:50% 50% 50% 10%;
+      display:flex; align-items:center; justify-content:center; font-size:1rem;
+    }
+
+    .benefit-item {
+      display:flex; align-items:flex-start; gap:0.75rem;
+      margin-bottom:1.25rem;
+    }
+    .benefit-icon {
+      width:40px; height:40px; flex-shrink:0;
+      background:rgba(255,255,255,0.12); border-radius:10px;
+      display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+    }
+    .benefit-title { color:#fff; font-weight:600; font-size:0.88rem; margin-bottom:2px; }
+    .benefit-desc  { color:rgba(255,255,255,0.6); font-size:0.78rem; line-height:1.5; }
+
+    .trust-strip {
+      display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:auto; padding-top:2rem;
+    }
+    .trust-badge {
+      background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.15);
+      border-radius:50px; padding:0.25rem 0.75rem;
+      color:rgba(255,255,255,0.8); font-size:0.72rem;
+      display:flex; align-items:center; gap:4px;
+    }
+
+    /* ── Right form panel ── */
+    .reg-right {
+      flex:1; overflow-y:auto;
+      padding: 3rem 3.5rem;
+      display: flex; flex-direction: column; justify-content: center;
+      background: #fff;
+    }
+
+    /* Role selector cards */
+    .role-selector { display:flex; gap:0.75rem; margin-bottom:1.5rem; }
+    .role-option {
+      flex:1; border:2px solid #e8e8e8; border-radius:16px;
+      padding:1rem 0.75rem; text-align:center; cursor:pointer;
+      transition:all 0.2s; background:#fafafa;
+    }
+    .role-option:hover { border-color:#a5d6a7; background:#f1f8e9; }
+    .role-option.active { border-color:#2e7d32; background:#e8f5e9; }
+    .role-option.active-bmc { border-color:#1565c0; background:#e3f2fd; }
+    .role-option.active-ngo { border-color:#6a1b9a; background:#f3e5f5; }
+    .role-option .ro-icon {
+      width:44px; height:44px; border-radius:12px;
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.3rem; margin:0 auto 0.5rem;
+      transition: background 0.2s;
+    }
+    .role-option .ro-name { font-weight:700; font-size:0.8rem; color:#333; }
+    .role-option .ro-desc { color:#999; font-size:0.7rem; margin-top:2px; }
+
+    /* Form field */
+    .field-group { margin-bottom:1.1rem; }
+    .field-group label { font-weight:600; font-size:0.78rem; color:#777; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:0.4rem; display:block; }
+    .field-wrap { position:relative; }
+    .field-wrap .fi { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#bdbdbd; font-size:0.95rem; }
+    .field-wrap .form-control, .field-wrap .form-select {
+      border-radius:12px; border:1.5px solid #e0e0e0;
+      padding:0.7rem 1rem 0.7rem 2.7rem;
+      font-size:0.88rem; font-family:'Poppins',sans-serif;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .field-wrap .form-control:focus, .field-wrap .form-select:focus {
+      border-color:#2e7d32; box-shadow:0 0 0 3px rgba(46,125,50,0.1); outline:none;
+    }
+    .field-wrap .pass-eye {
+      position:absolute; right:12px; top:50%; transform:translateY(-50%);
+      background:none; border:none; color:#bdbdbd; cursor:pointer; padding:0; font-size:0.95rem;
+    }
+    .field-wrap .pass-eye:hover { color:#2e7d32; }
+
+    .btn-register {
+      background: linear-gradient(135deg,#2e7d32,#43a047);
+      color:#fff; border:none; border-radius:12px;
+      padding:0.85rem; font-weight:700; font-size:1rem; width:100%;
+      box-shadow:0 6px 20px rgba(46,125,50,0.3);
+      transition:all 0.25s;
+    }
+    .btn-register:hover {
+      background:linear-gradient(135deg,#1b5e20,#2e7d32);
+      transform:translateY(-2px);
+      box-shadow:0 10px 28px rgba(46,125,50,0.4);
+    }
+
+    @media(max-width:900px) {
+      .reg-left { display:none !important; }
+      .reg-right { padding: 2rem 1.75rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="reg-wrapper">
+
+  <!-- ── LEFT PANEL ── -->
+  <div class="reg-left d-none d-lg-flex flex-column">
+    <a href="/" class="reg-brand">
+      <div class="leaf"><i class="bi bi-recycle"></i></div>
+      Eco<span style="color:#fdd835">Saksham</span>
+    </a>
+
+    <h2 class="text-white fw-bold mb-1" style="font-size:1.5rem">Join 500+ Community Members</h2>
+    <p class="text-white-50 mb-4" style="font-size:0.88rem">Start contributing to a cleaner community today — completely free.</p>
+
+    <div class="benefit-item">
+      <div class="benefit-icon">📸</div>
+      <div>
+        <div class="benefit-title">Easy Photo & Voice Complaints</div>
+        <div class="benefit-desc">Submit waste issues with one tap. Add photos, GPS location, voice notes.</div>
+      </div>
+    </div>
+    <div class="benefit-item">
+      <div class="benefit-icon">🏆</div>
+      <div>
+        <div class="benefit-title">Earn Eco Points & Rank Up</div>
+        <div class="benefit-desc">Get 10 pts per complaint, 20 pts on resolution. Climb the ward leaderboard.</div>
+      </div>
+    </div>
+    <div class="benefit-item">
+      <div class="benefit-icon">📊</div>
+      <div>
+        <div class="benefit-title">Real-Time Tracking</div>
+        <div class="benefit-desc">Know when BMC has picked up, is in progress, or resolved your complaint.</div>
+      </div>
+    </div>
+    <div class="benefit-item">
+      <div class="benefit-icon">🤖</div>
+      <div>
+        <div class="benefit-title">AI Waste Assistant</div>
+        <div class="benefit-desc">Ask waste disposal questions in Hindi, Marathi, Tamil and more.</div>
+      </div>
+    </div>
+    <div class="benefit-item">
+      <div class="benefit-icon">📱</div>
+      <div>
+        <div class="benefit-title">Works as Android App</div>
+        <div class="benefit-desc">Install as a PWA on your phone — no app store required.</div>
+      </div>
+    </div>
+
+    <div class="trust-strip">
+      <div class="trust-badge"><i class="bi bi-shield-check-fill text-success"></i>100% Free</div>
+      <div class="trust-badge"><i class="bi bi-lock-fill text-warning"></i>Secure</div>
+      <div class="trust-badge"><i class="bi bi-phone-fill text-info"></i>PWA Ready</div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT FORM PANEL ── -->
+  <div class="reg-right">
+    <!-- Mobile logo -->
+    <div class="d-flex d-lg-none align-items-center gap-2 mb-4">
+      <div style="width:32px;height:32px;background:linear-gradient(135deg,#2e7d32,#43a047);border-radius:50% 50% 50% 10%;display:flex;align-items:center;justify-content:center;color:#fff">
+        <i class="bi bi-recycle"></i>
+      </div>
+      <span style="font-weight:700;color:#1b5e20;font-size:1rem">Eco<span style="color:#e6a817">Saksham</span></span>
+    </div>
+
+    <h2 class="fw-bold mb-1" style="font-size:1.75rem;color:#1a1a1a">Create your account</h2>
+    <p class="text-muted mb-4" style="font-size:0.9rem">Pick your role and fill in your details</p>
+
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} alert-dismissible fade show py-2 rounded-3 mb-3" style="font-size:0.85rem">
+            <i class="bi bi-{% if cat=='success' %}check-circle-fill{% else %}exclamation-circle-fill{% endif %} me-2"></i>
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Role selector -->
+    <div class="mb-3">
+      <label style="font-weight:600;font-size:0.78rem;color:#777;text-transform:uppercase;letter-spacing:0.4px;display:block;margin-bottom:0.5rem">Choose Your Role</label>
+      <div class="role-selector">
+        <div class="role-option active" id="role-resident" onclick="selectRole('resident')">
+          <div class="ro-icon" style="background:#e8f5e9"><i class="bi bi-house-fill text-success"></i></div>
+          <div class="ro-name">Resident</div>
+          <div class="ro-desc">Report & Track</div>
+        </div>
+        <div class="role-option" id="role-bmc" onclick="selectRole('bmc')">
+          <div class="ro-icon" style="background:#e3f2fd"><i class="bi bi-clipboard2-check-fill text-primary"></i></div>
+          <div class="ro-name">BMC Worker</div>
+          <div class="ro-desc">Manage Issues</div>
+        </div>
+        <div class="role-option" id="role-ngo" onclick="selectRole('ngo')">
+          <div class="ro-icon" style="background:#f3e5f5"><i class="bi bi-graph-up-arrow" style="color:#6a1b9a"></i></div>
+          <div class="ro-name">NGO Rep</div>
+          <div class="ro-desc">Oversee All</div>
+        </div>
+      </div>
+    </div>
+
+    <form method="POST" action="/register" id="regForm">
+      <input type="hidden" name="role" id="roleInput" value="resident"/>
+
+      <div class="row g-3">
+        <div class="col-12">
+          <div class="field-group">
+            <label>Full Name *</label>
+            <div class="field-wrap">
+              <i class="bi bi-person fi"></i>
+              <input type="text" name="name" class="form-control" placeholder="Your full name" required/>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="field-group">
+            <label>Email Address *</label>
+            <div class="field-wrap">
+              <i class="bi bi-envelope fi"></i>
+              <input type="email" name="email" class="form-control" placeholder="you@example.com" required/>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="field-group">
+            <label>Phone Number</label>
+            <div class="field-wrap">
+              <i class="bi bi-telephone fi"></i>
+              <input type="tel" name="phone" class="form-control" placeholder="+91 XXXXXXXXXX"/>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="field-group">
+            <label>Password *</label>
+            <div class="field-wrap">
+              <i class="bi bi-lock fi"></i>
+              <input type="password" name="password" id="regPass" class="form-control" placeholder="Min 6 characters" required minlength="6"/>
+              <button type="button" class="pass-eye" onclick="togglePass('regPass',this)"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="field-group">
+            <label>Ward / Area</label>
+            <div class="field-wrap">
+              <i class="bi bi-geo-alt fi"></i>
+              <input type="text" name="ward" id="wardInput" class="form-control" placeholder="e.g. Ward 5, Bandra East"/>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Role description banner -->
+      <div id="roleBanner" class="mt-3 rounded-3 p-3 d-flex align-items-center gap-2" style="background:#e8f5e9;border:1px solid #c8e6c9;font-size:0.82rem;color:#2e7d32">
+        <i class="bi bi-house-fill"></i>
+        <span id="roleBannerText">You'll get access to the <strong>Resident Dashboard</strong> — report complaints, earn eco points, learn waste segregation and use the voice assistant.</span>
+      </div>
+
+      <button type="submit" class="btn-register mt-4">
+        <i class="bi bi-person-plus-fill me-2"></i>Create Free Account
+      </button>
+    </form>
+
+    <p class="text-center mt-4 mb-0" style="font-size:0.875rem">
+      Already have an account?
+      <a href="/login" class="fw-semibold text-success text-decoration-none">Sign in →</a>
+    </p>
+    <p class="text-center mt-2 mb-0">
+      <a href="/" class="text-muted text-decoration-none" style="font-size:0.8rem">
+        <i class="bi bi-arrow-left me-1"></i>Back to Home
+      </a>
+    </p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const roleMeta = {
+  resident: {
+    active:'active', banner:'background:#e8f5e9;border:1px solid #c8e6c9;color:#2e7d32',
+    icon:'bi-house-fill',
+    text:'You\'ll get access to the <strong>Resident Dashboard</strong> — report complaints, earn eco points, learn waste segregation and use the voice assistant.'
+  },
+  bmc: {
+    active:'active-bmc', banner:'background:#e3f2fd;border:1px solid #bbdefb;color:#1565c0',
+    icon:'bi-clipboard2-check-fill',
+    text:'You\'ll get access to the <strong>BMC Worker Portal</strong> — view assigned complaints, upload photo/video proof, update statuses and schedule meetings.'
+  },
+  ngo: {
+    active:'active-ngo', banner:'background:#f3e5f5;border:1px solid #e1bee7;color:#6a1b9a',
+    icon:'bi-graph-up-arrow',
+    text:'You\'ll get access to the <strong>NGO Dashboard</strong> — oversee all ward complaints, generate impact reports, track BMC performance and manage meetings.'
+  }
+};
+
+function selectRole(role) {
+  // Reset all cards
+  ['resident','bmc','ngo'].forEach(r => {
+    const el = document.getElementById('role-' + r);
+    el.classList.remove('active','active-bmc','active-ngo');
+  });
+  // Activate selected
+  document.getElementById('role-' + role).classList.add(roleMeta[role].active);
+  document.getElementById('roleInput').value = role;
+  // Update banner
+  const banner = document.getElementById('roleBanner');
+  const meta = roleMeta[role];
+  banner.style.cssText = meta.banner;
+  banner.querySelector('i').className = 'bi ' + meta.icon;
+  document.getElementById('roleBannerText').innerHTML = meta.text;
+  // Auto-set ward for NGO
+  if (role === 'ngo') {
+    document.getElementById('wardInput').value = 'All';
+    document.getElementById('wardInput').placeholder = 'All wards (NGO)';
+  } else {
+    if (document.getElementById('wardInput').value === 'All') document.getElementById('wardInput').value = '';
+    document.getElementById('wardInput').placeholder = 'e.g. Ward 5, Bandra East';
+  }
+}
+
+function togglePass(id, btn) {
+  const inp = document.getElementById(id);
+  const icon = btn.querySelector('i');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  icon.className = inp.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+}
+</script>
+</body>
+</html>
+
+    <div class="text-center mb-4">
+      <div class="auth-logo mx-auto mb-3"><i class="bi bi-recycle"></i></div>
+      <h3 class="fw-bold text-success">Join EcoSaksham</h3>
+      <p class="text-muted small">Create your account to get started</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} alert-dismissible fade show py-2 rounded-3 mb-3">
+            {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="/register">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Full Name *</label>
+        <input type="text" name="name" class="form-control rounded-3" placeholder="Your full name" required />
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Email Address *</label>
+        <input type="email" name="email" class="form-control rounded-3" placeholder="you@example.com" required />
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Password *</label>
+        <div class="input-group">
+          <input type="password" name="password" id="regPass" class="form-control border-end-0 rounded-start-3"
+            placeholder="Min 6 characters" required minlength="6" />
+          <button class="input-group-text bg-light rounded-end-3" type="button"
+            onclick="togglePass('regPass',this)">
+            <i class="bi bi-eye"></i>
+          </button>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Role *</label>
+        <select name="role" class="form-select rounded-3" id="roleSelect" onchange="toggleWard()">
+          <option value="resident">🏠 Community Resident</option>
+          <option value="bmc">🏛️ BMC Worker</option>
+          <option value="ngo">🌿 NGO Representative</option>
+        </select>
+      </div>
+      <div class="mb-3" id="wardGroup">
+        <label class="form-label fw-semibold">Ward / Area</label>
+        <input type="text" name="ward" class="form-control rounded-3" placeholder="e.g. Ward 5, Bandra East" />
+      </div>
+      <div class="mb-4">
+        <label class="form-label fw-semibold">Phone Number</label>
+        <div class="input-group">
+          <span class="input-group-text bg-light"><i class="bi bi-telephone text-muted"></i></span>
+          <input type="tel" name="phone" class="form-control rounded-end-3" placeholder="+91 XXXXXXXXXX" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-success w-100 py-2 rounded-3 fw-semibold">
+        <i class="bi bi-person-plus-fill me-2"></i>Create Account
+      </button>
+    </form>
+
+    <hr class="my-4">
+    <p class="text-center text-muted small mb-0">
+      Already have an account? <a href="/login" class="text-success fw-semibold">Login here</a>
+    </p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function togglePass(id, btn) {
+  const inp = document.getElementById(id);
+  const icon = btn.querySelector('i');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  icon.className = inp.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+}
+function toggleWard() {
+  // NGO can set ward to 'All'
+  const role = document.getElementById('roleSelect').value;
+  const ward = document.querySelector('input[name="ward"]');
+  if (role === 'ngo') ward.value = 'All';
+}
+</script>
+</body>
+</html>

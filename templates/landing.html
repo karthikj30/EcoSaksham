@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoSaksham — Smarter Waste Management</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/static/manifest.json" />
+  <meta name="theme-color" content="#2e7d32" />
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+
+  <style>
+    /* ── Landing-specific overrides ── */
+    body { background: #f5f9f5; font-family: 'Poppins', sans-serif; }
+
+    /* ══ NAVBAR ══ */
+    .land-nav {
+      background: transparent;
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 1000;
+      padding: 1rem 2rem;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .land-nav.scrolled {
+      background: #fff;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.08);
+    }
+    .land-brand {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-weight: 700; font-size: 1.25rem; color: #1b5e20;
+      text-decoration: none;
+    }
+    .land-brand .leaf-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg,#2e7d32,#66bb6a);
+      border-radius: 50% 50% 50% 10%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; color: #fff;
+    }
+    .land-brand span { color: #e6a817; }
+    .btn-signin {
+      background: #e8f5e9;
+      color: #2e7d32;
+      border: 1.5px solid #c8e6c9;
+      border-radius: 50px;
+      padding: 0.4rem 1.4rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .btn-signin:hover {
+      background: #2e7d32; color: #fff; border-color: #2e7d32;
+    }
+
+    /* ══ HERO ══ */
+    .hero-section {
+      min-height: 100vh;
+      display: flex; align-items: center;
+      padding-top: 80px;
+      background: linear-gradient(160deg, #f0faf0 0%, #f5f9f5 40%, #e8f5e9 100%);
+      position: relative; overflow: hidden;
+    }
+    .hero-section::before {
+      content: '';
+      position: absolute; top: -100px; right: -100px;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(46,125,50,0.07) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+    .hero-section::after {
+      content: '';
+      position: absolute; bottom: -80px; left: -80px;
+      width: 350px; height: 350px;
+      background: radial-gradient(circle, rgba(102,187,106,0.08) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(46,125,50,0.1);
+      color: #2e7d32;
+      border: 1px solid rgba(46,125,50,0.2);
+      border-radius: 50px;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.8rem; font-weight: 500;
+      margin-bottom: 1.2rem;
+    }
+
+    .hero-title {
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      font-weight: 900;
+      line-height: 1.1;
+      color: #1a1a1a;
+      margin-bottom: 1.2rem;
+    }
+    .hero-title .highlight { color: #2e7d32; }
+    .hero-title .accent    { color: #e6a817; }
+
+    .hero-desc {
+      font-size: 1.05rem;
+      color: #555;
+      line-height: 1.75;
+      max-width: 480px;
+      margin-bottom: 2rem;
+    }
+
+    .btn-join {
+      background: #2e7d32;
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 0.85rem 2rem;
+      font-size: 1rem; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      text-decoration: none;
+      box-shadow: 0 6px 24px rgba(46,125,50,0.35);
+      transition: all 0.25s;
+    }
+    .btn-join:hover {
+      background: #1b5e20; color: #fff;
+      transform: translateY(-3px);
+      box-shadow: 0 10px 32px rgba(46,125,50,0.45);
+    }
+    .btn-join .arrow { transition: transform 0.2s; }
+    .btn-join:hover .arrow { transform: translateX(5px); }
+
+    .btn-learn {
+      border: 1.5px solid #c8e6c9;
+      color: #2e7d32; background: transparent;
+      border-radius: 50px;
+      padding: 0.85rem 2rem;
+      font-size: 1rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      text-decoration: none;
+      transition: all 0.25s;
+    }
+    .btn-learn:hover { background: #e8f5e9; color: #1b5e20; }
+
+    /* Hero image card */
+    .hero-img-card {
+      background: #fff;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+      aspect-ratio: 4/3;
+      position: relative;
+    }
+    .hero-img-card img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .hero-img-placeholder {
+      width: 100%; height: 100%;
+      background: linear-gradient(135deg,#e8f5e9,#c8e6c9);
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 0.5rem;
+    }
+    .bin-row {
+      display: flex; gap: 12px; align-items: flex-end;
+      padding: 20px;
+    }
+    .bin {
+      border-radius: 8px 8px 4px 4px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; color: rgba(255,255,255,0.7);
+      animation: float 3s ease-in-out infinite;
+    }
+    .bin:nth-child(2) { animation-delay: 0.4s; }
+    .bin:nth-child(3) { animation-delay: 0.8s; }
+    .bin:nth-child(4) { animation-delay: 1.2s; }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-10px); }
+    }
+
+    /* Floating badges on hero image */
+    .hero-float-badge {
+      position: absolute;
+      background: #fff;
+      border-radius: 50px;
+      padding: 0.5rem 1rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.8rem; font-weight: 600;
+      animation: floatBadge 4s ease-in-out infinite;
+    }
+    @keyframes floatBadge {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-8px); }
+    }
+
+    /* ══ STATS STRIP ══ */
+    .stats-strip {
+      background: #fff;
+      padding: 3rem 0;
+      border-top: 1px solid #e8f5e9;
+      border-bottom: 1px solid #e8f5e9;
+    }
+    .stat-item { text-align: center; }
+    .stat-num {
+      font-size: 2.5rem; font-weight: 800; color: #2e7d32;
+      line-height: 1;
+    }
+    .stat-label { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+    .stat-divider {
+      width: 1px; background: #e0e0e0; height: 50px;
+      align-self: center;
+    }
+
+    /* ══ HOW IT WORKS ══ */
+    .section-label {
+      display: inline-block;
+      background: #e8f5e9; color: #2e7d32;
+      border-radius: 50px; padding: 0.25rem 0.9rem;
+      font-size: 0.78rem; font-weight: 600;
+      letter-spacing: 0.5px; text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+    .section-title {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 800; color: #1a1a1a; line-height: 1.2;
+    }
+    .section-title .green { color: #2e7d32; }
+
+    .step-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      border: 1px solid #e8f5e9;
+      transition: all 0.3s;
+      position: relative;
+    }
+    .step-card:hover {
+      box-shadow: 0 12px 40px rgba(46,125,50,0.12);
+      transform: translateY(-6px);
+      border-color: #a5d6a7;
+    }
+    .step-num {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg,#2e7d32,#66bb6a);
+      color: #fff; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1.1rem;
+      margin: 0 auto 1rem;
+    }
+    .step-icon {
+      width: 64px; height: 64px;
+      background: #e8f5e9;
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem; margin: 0 auto 1rem;
+    }
+    .step-card h5 { font-weight: 700; font-size: 1rem; margin-bottom: 0.5rem; }
+    .step-card p  { font-size: 0.85rem; color: #666; margin: 0; line-height: 1.6; }
+
+    /* Connector arrow between steps */
+    .step-arrow {
+      display: flex; align-items: center; justify-content: center;
+      color: #c8e6c9; font-size: 1.5rem;
+      padding-top: 1.5rem;
+    }
+
+    /* ══ ROLES SECTION ══ */
+    .roles-section { background: #fff; }
+
+    .role-card {
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1.5px solid #e8f5e9;
+      transition: all 0.3s;
+    }
+    .role-card:hover {
+      box-shadow: 0 16px 48px rgba(46,125,50,0.14);
+      transform: translateY(-6px);
+      border-color: #a5d6a7;
+    }
+    .role-card-header {
+      padding: 2rem;
+      position: relative;
+    }
+    .role-card-header.resident { background: linear-gradient(135deg,#e8f5e9,#c8e6c9); }
+    .role-card-header.bmc      { background: linear-gradient(135deg,#e3f2fd,#bbdefb); }
+    .role-card-header.ngo      { background: linear-gradient(135deg,#f3e5f5,#e1bee7); }
+
+    .role-icon-big {
+      width: 64px; height: 64px;
+      border-radius: 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem;
+      margin-bottom: 1rem;
+    }
+    .role-icon-big.resident { background: #fff; box-shadow: 0 4px 12px rgba(46,125,50,0.15); }
+    .role-icon-big.bmc      { background: #fff; box-shadow: 0 4px 12px rgba(33,150,243,0.15); }
+    .role-icon-big.ngo      { background: #fff; box-shadow: 0 4px 12px rgba(156,39,176,0.15); }
+
+    .role-card-body { padding: 1.5rem 2rem 2rem; background: #fff; }
+    .role-card-body h5 { font-weight: 700; font-size: 1.05rem; margin-bottom: 1rem; }
+    .role-feature {
+      display: flex; align-items: flex-start; gap: 0.6rem;
+      margin-bottom: 0.6rem; font-size: 0.85rem; color: #444;
+    }
+    .role-feature i { color: #2e7d32; margin-top: 2px; flex-shrink: 0; }
+
+    .btn-role {
+      border-radius: 50px; font-weight: 600;
+      width: 100%; padding: 0.6rem;
+      font-size: 0.9rem; text-decoration: none;
+      display: block; text-align: center;
+      transition: all 0.2s;
+    }
+    .btn-role.resident { background: #2e7d32; color: #fff; }
+    .btn-role.resident:hover { background: #1b5e20; color: #fff; }
+    .btn-role.bmc  { background: #1565c0; color: #fff; }
+    .btn-role.bmc:hover  { background: #0d47a1; color: #fff; }
+    .btn-role.ngo  { background: #6a1b9a; color: #fff; }
+    .btn-role.ngo:hover  { background: #4a148c; color: #fff; }
+
+    /* ══ FEATURES GRID ══ */
+    .feat-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 1.75rem;
+      border: 1px solid #e8f5e9;
+      height: 100%;
+      transition: all 0.3s;
+    }
+    .feat-card:hover {
+      box-shadow: 0 10px 32px rgba(46,125,50,0.1);
+      transform: translateY(-4px);
+      border-color: #a5d6a7;
+    }
+    .feat-icon {
+      width: 52px; height: 52px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; margin-bottom: 1rem;
+    }
+    .feat-card h6 { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.4rem; }
+    .feat-card p  { font-size: 0.82rem; color: #666; margin: 0; line-height: 1.6; }
+
+    /* ══ CTA BANNER ══ */
+    .cta-banner {
+      background: linear-gradient(135deg,#1b5e20 0%,#2e7d32 50%,#388e3c 100%);
+      border-radius: 28px;
+      padding: 4rem 3rem;
+      position: relative; overflow: hidden;
+      text-align: center;
+    }
+    .cta-banner::before {
+      content: '♻';
+      position: absolute; right: 5%; top: -20px;
+      font-size: 12rem; opacity: 0.05;
+    }
+    .cta-banner::after {
+      content: '🌿';
+      position: absolute; left: 3%; bottom: -20px;
+      font-size: 8rem; opacity: 0.08;
+    }
+
+    /* ══ FOOTER ══ */
+    .land-footer {
+      background: #1a1a1a; color: #aaa;
+      padding: 3rem 0 1.5rem;
+    }
+    .land-footer .brand-name { color: #fff; font-weight: 700; font-size: 1.2rem; }
+    .land-footer .brand-name span { color: #e6a817; }
+    .land-footer a { color: #888; text-decoration: none; font-size: 0.85rem; }
+    .land-footer a:hover { color: #66bb6a; }
+    .land-footer h6 { color: #ccc; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.75rem; }
+    .footer-bottom { border-top: 1px solid #333; margin-top: 2rem; padding-top: 1.5rem; }
+
+    /* ══ Scroll animations ══ */
+    .fade-up {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: all 0.6s ease;
+    }
+    .fade-up.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Mobile responsive */
+    @media (max-width: 768px) {
+      .hero-section { padding-top: 100px; text-align: center; }
+      .hero-desc { margin: 0 auto 2rem; }
+      .btn-join, .btn-learn { width: 100%; justify-content: center; }
+      .stat-divider { display: none; }
+      .cta-banner { padding: 2.5rem 1.5rem; }
+      .land-nav { padding: 0.75rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ NAVBAR ══ -->
+<nav class="land-nav d-flex align-items-center justify-content-between" id="landNav">
+  <a href="/" class="land-brand">
+    <div class="leaf-icon"><i class="bi bi-recycle"></i></div>
+    Eco<span>Saksham</span>
+  </a>
+  <div class="d-flex align-items-center gap-3">
+    <a href="/login" class="btn-signin">Sign In</a>
+    <a href="/register" class="btn btn-success rounded-pill px-3 py-2 fw-semibold d-none d-md-inline" style="font-size:0.9rem">
+      Get Started
+    </a>
+  </div>
+</nav>
+
+<!-- ══ HERO SECTION ══ -->
+<section class="hero-section">
+  <div class="container px-3 px-md-4">
+    <div class="row align-items-center g-5">
+
+      <!-- Left: Text -->
+      <div class="col-lg-6">
+        <div class="hero-badge">
+          <i class="bi bi-patch-check-fill"></i>
+          Empowering Sustainable Communities
+        </div>
+
+        <h1 class="hero-title">
+          Smarter Waste<br>
+          <span class="highlight">Management</span>
+        </h1>
+
+        <p class="hero-desc">
+          Connect with your local BMC, track building waste,
+          report issues, and earn rewards for keeping your
+          community clean and green.
+        </p>
+
+        <div class="d-flex flex-wrap gap-3">
+          <a href="/register" class="btn-join">
+            Join the Movement <span class="arrow">→</span>
+          </a>
+          <a href="#how-it-works" class="btn-learn">
+            <i class="bi bi-play-circle"></i> See How It Works
+          </a>
+        </div>
+
+        <!-- Trust badges -->
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
+          <div class="d-flex align-items-center gap-2">
+            <div style="width:32px;height:32px;background:#e8f5e9;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+              <i class="bi bi-shield-check-fill text-success" style="font-size:0.9rem"></i>
+            </div>
+            <span style="font-size:0.8rem;color:#555">Free to use</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <div style="width:32px;height:32px;background:#e8f5e9;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+              <i class="bi bi-phone-fill text-success" style="font-size:0.9rem"></i>
+            </div>
+            <span style="font-size:0.8rem;color:#555">Works as App (PWA)</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <div style="width:32px;height:32px;background:#e8f5e9;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+              <i class="bi bi-translate text-success" style="font-size:0.9rem"></i>
+            </div>
+            <span style="font-size:0.8rem;color:#555">Multi-language TTS</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Bins Image Card -->
+      <div class="col-lg-6">
+        <div style="position:relative">
+          <div class="hero-img-card">
+            <!-- Colorful waste bins illustration -->
+            <div class="hero-img-placeholder">
+              <div class="bin-row justify-content-center w-100">
+                <!-- Yellow bin -->
+                <div class="bin" style="width:90px;height:130px;background:linear-gradient(180deg,#fdd835,#f9a825);border-radius:10px 10px 6px 6px;flex-shrink:0;box-shadow:0 8px 20px rgba(0,0,0,0.15)">
+                  <div style="width:70%;height:15px;background:rgba(0,0,0,0.1);border-radius:4px;margin-top:-40px"></div>
+                </div>
+                <!-- Blue bin -->
+                <div class="bin" style="width:90px;height:145px;background:linear-gradient(180deg,#42a5f5,#1565c0);border-radius:10px 10px 6px 6px;flex-shrink:0;box-shadow:0 8px 20px rgba(0,0,0,0.15)">
+                  <div style="width:70%;height:15px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:-45px"></div>
+                </div>
+                <!-- Red bin -->
+                <div class="bin" style="width:90px;height:135px;background:linear-gradient(180deg,#ef5350,#b71c1c);border-radius:10px 10px 6px 6px;flex-shrink:0;box-shadow:0 8px 20px rgba(0,0,0,0.15)">
+                  <div style="width:70%;height:15px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:-42px"></div>
+                </div>
+                <!-- Green bin -->
+                <div class="bin" style="width:90px;height:140px;background:linear-gradient(180deg,#66bb6a,#2e7d32);border-radius:10px 10px 6px 6px;flex-shrink:0;box-shadow:0 8px 20px rgba(0,0,0,0.15)">
+                  <div style="width:70%;height:15px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:-44px"></div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:16px;opacity:0.7">
+                <span style="font-size:0.7rem;color:#555;background:#fff;padding:2px 8px;border-radius:50px">🟡 Dry Waste</span>
+                <span style="font-size:0.7rem;color:#555;background:#fff;padding:2px 8px;border-radius:50px">🔵 Recyclable</span>
+                <span style="font-size:0.7rem;color:#555;background:#fff;padding:2px 8px;border-radius:50px">🔴 Hazardous</span>
+                <span style="font-size:0.7rem;color:#555;background:#fff;padding:2px 8px;border-radius:50px">🟢 Organic</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating badge 1 — top left -->
+          <div class="hero-float-badge" style="top:-18px;left:-18px;animation-delay:0s">
+            <i class="bi bi-trophy-fill text-warning"></i>
+            <span>Earn Eco Points</span>
+          </div>
+          <!-- Floating badge 2 — bottom right -->
+          <div class="hero-float-badge" style="bottom:-18px;right:-18px;animation-delay:1s">
+            <i class="bi bi-check-circle-fill text-success"></i>
+            <span>{{ stats.resolved }}+ Issues Resolved</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ STATS STRIP ══ -->
+<section class="stats-strip">
+  <div class="container">
+    <div class="row align-items-center justify-content-center g-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-item">
+          <div class="stat-num" id="statResidents">{{ stats.residents }}+</div>
+          <div class="stat-label"><i class="bi bi-people me-1"></i>Residents</div>
+        </div>
+      </div>
+      <div class="col-auto d-none d-md-block"><div class="stat-divider"></div></div>
+      <div class="col-6 col-md-3">
+        <div class="stat-item">
+          <div class="stat-num" id="statComplaints">{{ stats.complaints }}+</div>
+          <div class="stat-label"><i class="bi bi-megaphone me-1"></i>Complaints Filed</div>
+        </div>
+      </div>
+      <div class="col-auto d-none d-md-block"><div class="stat-divider"></div></div>
+      <div class="col-6 col-md-3">
+        <div class="stat-item">
+          <div class="stat-num text-success">{{ stats.resolved }}+</div>
+          <div class="stat-label"><i class="bi bi-check-circle me-1"></i>Issues Resolved</div>
+        </div>
+      </div>
+      <div class="col-auto d-none d-md-block"><div class="stat-divider"></div></div>
+      <div class="col-6 col-md-3">
+        <div class="stat-item">
+          <div class="stat-num">3</div>
+          <div class="stat-label"><i class="bi bi-shield-check me-1"></i>Stakeholder Roles</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ HOW IT WORKS ══ -->
+<section class="py-6 py-md-5 bg-light" id="how-it-works" style="padding: 5rem 0;">
+  <div class="container px-3 px-md-4">
+    <div class="text-center mb-5 fade-up">
+      <div class="section-label">Simple Process</div>
+      <h2 class="section-title">How <span class="green">EcoSaksham</span> Works</h2>
+      <p class="text-muted mx-auto" style="max-width:520px;font-size:0.95rem">
+        Three simple steps to make your community cleaner and earn rewards
+      </p>
+    </div>
+    <div class="row g-4 justify-content-center">
+      <div class="col-md-4 fade-up">
+        <div class="step-card h-100">
+          <div class="step-num">1</div>
+          <div class="step-icon"><i class="bi bi-camera-fill text-success"></i></div>
+          <h5>Report an Issue</h5>
+          <p>Upload a photo or voice recording of waste, overflowing bins, or littering in your area. Add your location automatically.</p>
+        </div>
+      </div>
+      <div class="col-md-4 fade-up" style="transition-delay:0.15s">
+        <div class="step-card h-100">
+          <div class="step-num">2</div>
+          <div class="step-icon"><i class="bi bi-clipboard2-check-fill text-primary"></i></div>
+          <h5>BMC Takes Action</h5>
+          <p>Your local BMC worker receives the complaint, inspects the site, uploads photo/video proof of action taken, and updates the status.</p>
+        </div>
+      </div>
+      <div class="col-md-4 fade-up" style="transition-delay:0.3s">
+        <div class="step-card h-100">
+          <div class="step-num">3</div>
+          <div class="step-icon"><i class="bi bi-trophy-fill text-warning"></i></div>
+          <h5>Earn & Track</h5>
+          <p>Get eco points when complaints are resolved. Climb the leaderboard, track progress through NGO reports, and keep your ward clean.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FEATURES ══ -->
+<section class="py-5" style="padding: 5rem 0 !important; background:#f5f9f5;">
+  <div class="container px-3 px-md-4">
+    <div class="text-center mb-5 fade-up">
+      <div class="section-label">What's Inside</div>
+      <h2 class="section-title">Everything Your <span class="green">Community Needs</span></h2>
+    </div>
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-4 fade-up">
+        <div class="feat-card">
+          <div class="feat-icon" style="background:#e8f5e9"><i class="bi bi-mic-fill text-success"></i></div>
+          <h6>Voice Complaints</h6>
+          <p>Record audio complaints directly from your phone — no typing needed. Works in local languages.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-4 fade-up">
+        <div class="feat-card">
+          <div class="feat-icon" style="background:#e3f2fd"><i class="bi bi-robot text-primary"></i></div>
+          <h6>Voice Waste Assistant</h6>
+          <p>Ask waste management questions in your language. Get instant spoken answers about segregation and disposal.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-4 fade-up">
+        <div class="feat-card">
+          <div class="feat-icon" style="background:#fff8e1"><i class="bi bi-trophy-fill text-warning"></i></div>
+          <h6>Community Leaderboard</h6>
+          <p>Earn 10 points per complaint and 20 bonus points on resolution. Compete with neighbours to top the ward.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-4 fade-up">
+        <div class="feat-card">
+          <div class="feat-icon" style="background:#f3e5f5"><i class="bi bi-bar-chart-fill" style="color:#9c27b0"></i></div>
+          <h6>NGO Oversight Dashboard</h6>
+          <p>NGOs monitor BMC performance, ward statistics, generate monthly impact reports and coordinate meetings.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-4 fade-up">
+        <div class="feat-card">
+          <div class="feat-icon" style="background:#e8f5e9"><i class="bi bi-book-fill text-success"></i></div>
+          <h6>Learning Modules</h6>
+          <p>Interactive waste segregation lessons with TTS read-aloud in Hindi, Marathi, Tamil, Telugu & Bengali.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-4 fade-up">
+        <div class="feat-card">
+          <div class="feat-icon" style="background:#fce4ec"><i class="bi bi-chat-dots-fill" style="color:#e91e63"></i></div>
+          <h6>Community Forum</h6>
+          <p>Post suggestions, complaints and questions. BMC workers and NGO reps respond directly in-app.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ ROLES ══ -->
+<section class="roles-section py-5" style="padding: 5rem 0 !important;">
+  <div class="container px-3 px-md-4">
+    <div class="text-center mb-5 fade-up">
+      <div class="section-label">For Everyone</div>
+      <h2 class="section-title">Pick Your <span class="green">Role</span></h2>
+      <p class="text-muted" style="font-size:0.95rem">One platform — three powerful dashboards</p>
+    </div>
+    <div class="row g-4">
+
+      <!-- Resident -->
+      <div class="col-md-4 fade-up">
+        <div class="role-card h-100">
+          <div class="role-card-header resident">
+            <div class="role-icon-big resident"><i class="bi bi-house-fill text-success"></i></div>
+            <h4 class="fw-bold mb-1" style="color:#1b5e20">Community Resident</h4>
+            <p class="small text-muted mb-0">Report issues, learn & earn</p>
+          </div>
+          <div class="role-card-body">
+            <h5>What you can do:</h5>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Upload photo &amp; voice complaints</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Auto GPS location tagging</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Track complaint status live</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Earn eco points &amp; leaderboard</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Learning modules with TTS</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Voice waste assistant</span></div>
+            <a href="/register" class="btn-role resident mt-3">Get Started as Resident</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- BMC -->
+      <div class="col-md-4 fade-up" style="transition-delay:0.15s">
+        <div class="role-card h-100">
+          <div class="role-card-header bmc">
+            <div class="role-icon-big bmc"><i class="bi bi-clipboard2-check-fill text-primary"></i></div>
+            <h4 class="fw-bold mb-1" style="color:#0d47a1">BMC Worker</h4>
+            <p class="small text-muted mb-0">Manage &amp; respond to complaints</p>
+          </div>
+          <div class="role-card-body">
+            <h5>What you can do:</h5>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>View ward-assigned complaints</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Upload photo/video/voice proof</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Update complaint statuses</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Search &amp; filter complaints</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Schedule ward meetings</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Resolution progress chart</span></div>
+            <a href="/register" class="btn-role bmc mt-3">Join as BMC Worker</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- NGO -->
+      <div class="col-md-4 fade-up" style="transition-delay:0.3s">
+        <div class="role-card h-100">
+          <div class="role-card-header ngo">
+            <div class="role-icon-big ngo"><i class="bi bi-graph-up-arrow" style="color:#6a1b9a"></i></div>
+            <h4 class="fw-bold mb-1" style="color:#4a148c">NGO Representative</h4>
+            <p class="small text-muted mb-0">Oversee, track &amp; coordinate</p>
+          </div>
+          <div class="role-card-body">
+            <h5>What you can do:</h5>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Oversee all BMC activity</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Ward-level analytics &amp; charts</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Generate monthly impact reports</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Monitor community forum</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Schedule NGO-BMC meetings</span></div>
+            <div class="role-feature"><i class="bi bi-check-circle-fill"></i><span>Top eco champion tracking</span></div>
+            <a href="/register" class="btn-role ngo mt-3">Join as NGO Rep</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ CTA BANNER ══ -->
+<section style="padding: 3rem 0 5rem; background:#f5f9f5;">
+  <div class="container px-3 px-md-4">
+    <div class="cta-banner fade-up">
+      <h2 class="text-white fw-bold mb-3" style="font-size:clamp(1.6rem,3vw,2.4rem)">
+        Ready to Make Your Community Cleaner?
+      </h2>
+      <p class="text-white-50 mb-4" style="max-width:500px;margin:0 auto 1.5rem;font-size:0.95rem">
+        Join thousands of residents, BMC workers, and NGOs already using EcoSaksham to build a greener tomorrow.
+      </p>
+      <div class="d-flex gap-3 justify-content-center flex-wrap">
+        <a href="/register" class="btn btn-warning px-4 py-2 fw-bold rounded-pill" style="font-size:1rem">
+          <i class="bi bi-person-plus-fill me-2"></i>Create Free Account
+        </a>
+        <a href="/login" class="btn btn-outline-light px-4 py-2 fw-semibold rounded-pill" style="font-size:1rem">
+          Sign In <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FOOTER ══ -->
+<footer class="land-footer">
+  <div class="container px-3 px-md-4">
+    <div class="row g-4">
+      <div class="col-lg-4 col-md-6">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <div class="leaf-icon" style="width:32px;height:32px;background:linear-gradient(135deg,#2e7d32,#66bb6a);border-radius:50% 50% 50% 10%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem">
+            <i class="bi bi-recycle"></i>
+          </div>
+          <span class="brand-name">Eco<span>Saksham</span></span>
+        </div>
+        <p style="font-size:0.83rem;line-height:1.7;max-width:280px">
+          Empowering communities with smarter waste management tools. Report, track, learn and earn.
+        </p>
+        <div class="d-flex gap-3 mt-3">
+          <a href="#" class="d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:#333;border-radius:50%"><i class="bi bi-whatsapp text-success"></i></a>
+          <a href="#" class="d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:#333;border-radius:50%"><i class="bi bi-twitter-x text-white"></i></a>
+          <a href="#" class="d-flex align-items-center justify-content-center" style="width:34px;height:34px;background:#333;border-radius:50%"><i class="bi bi-instagram text-danger"></i></a>
+        </div>
+      </div>
+
+      <div class="col-lg-2 col-md-3 col-6">
+        <h6>Platform</h6>
+        <div class="d-flex flex-column gap-2">
+          <a href="/register">Register</a>
+          <a href="/login">Sign In</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="/dashboard">Dashboard</a>
+        </div>
+      </div>
+
+      <div class="col-lg-2 col-md-3 col-6">
+        <h6>Roles</h6>
+        <div class="d-flex flex-column gap-2">
+          <a href="/register">Resident</a>
+          <a href="/register">BMC Worker</a>
+          <a href="/register">NGO / Admin</a>
+        </div>
+      </div>
+
+      <div class="col-lg-4 col-md-6">
+        <h6>Get the App</h6>
+        <p style="font-size:0.82rem;margin-bottom:0.75rem">
+          Install EcoSaksham as an app on your Android or iOS device — no app store needed.
+        </p>
+        <button class="btn btn-sm" id="footerInstallBtn"
+          style="background:#333;color:#ccc;border-radius:8px;font-size:0.82rem;display:none"
+          onclick="installPWA()">
+          <i class="bi bi-download me-2"></i>Install App
+        </button>
+        <div style="font-size:0.75rem;color:#666;margin-top:0.5rem">
+          <i class="bi bi-telephone me-1"></i>BMC Helpline: 1800-XXX-XXXX &nbsp;|&nbsp;
+          <i class="bi bi-whatsapp me-1 text-success"></i>WhatsApp bot available
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span style="font-size:0.8rem">© 2026 EcoSaksham. Built for a cleaner India. 🌱</span>
+      <div class="d-flex gap-3">
+        <a href="#">Privacy Policy</a>
+        <a href="#">Terms of Use</a>
+        <a href="#">Contact</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/script.js"></script>
+
+<script>
+// Navbar scroll effect
+const landNav = document.getElementById('landNav');
+window.addEventListener('scroll', () => {
+  landNav.classList.toggle('scrolled', window.scrollY > 40);
+});
+
+// Scroll-triggered fade-up animations
+const fadeEls = document.querySelectorAll('.fade-up');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      observer.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.1 });
+fadeEls.forEach(el => observer.observe(el));
+
+// Smooth scroll for anchor links
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+// PWA install button in footer
+window.addEventListener('appinstalled', () => {
+  const btn = document.getElementById('footerInstallBtn');
+  if (btn) btn.style.display = 'none';
+});
+document.addEventListener('pwaInstallReady', () => {
+  const btn = document.getElementById('footerInstallBtn');
+  if (btn) btn.style.display = 'inline-block';
+});
+</script>
+
+<!-- Service Worker -->
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

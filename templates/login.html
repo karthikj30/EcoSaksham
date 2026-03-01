@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In | EcoSaksham</title>
+  <link rel="manifest" href="/static/manifest.json"/>
+  <meta name="theme-color" content="#2e7d32"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+  <style>
+    body { font-family:'Poppins',sans-serif; min-height:100vh; overflow-x:hidden; }
+
+    /* ── Animated background ── */
+    .auth-bg {
+      min-height: 100vh;
+      background: linear-gradient(135deg,#0a3d12 0%,#1b5e20 30%,#2e7d32 60%,#388e3c 100%);
+      background-size: 400% 400%;
+      animation: bgShift 10s ease infinite;
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem;
+      position: relative;
+      overflow: hidden;
+    }
+    @keyframes bgShift {
+      0%,100%{background-position:0% 50%}
+      50%    {background-position:100% 50%}
+    }
+    /* Floating blobs */
+    .auth-bg::before {
+      content:''; position:absolute; width:400px; height:400px;
+      background:rgba(255,255,255,0.03); border-radius:50%;
+      top:-100px; right:-100px;
+    }
+    .auth-bg::after {
+      content:''; position:absolute; width:300px; height:300px;
+      background:rgba(255,255,255,0.04); border-radius:50%;
+      bottom:-80px; left:-80px;
+    }
+
+    /* ── Main card ── */
+    .login-card {
+      background: #fff;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.3);
+      max-width: 900px;
+      width: 100%;
+      display: flex;
+    }
+
+    /* ── Left panel ── */
+    .login-left {
+      background: linear-gradient(160deg,#1b5e20,#2e7d32,#33691e);
+      padding: 3rem 2.5rem;
+      display: flex; flex-direction: column;
+      justify-content: space-between;
+      min-width: 340px;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-left::before {
+      content: '♻';
+      position:absolute; bottom:-30px; right:-20px;
+      font-size:10rem; opacity:0.06;
+    }
+    .login-left::after {
+      content: '🌿';
+      position:absolute; top:-20px; right:20px;
+      font-size:6rem; opacity:0.08;
+    }
+
+    .brand-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 50px; padding: 0.4rem 1rem;
+      color: #fff; font-weight: 700; font-size: 1.1rem;
+      width: fit-content;
+    }
+    .brand-pill .leaf {
+      width:28px; height:28px;
+      background:rgba(255,255,255,0.2);
+      border-radius:50% 50% 50% 10%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.9rem;
+    }
+
+    .left-features { flex: 1; margin: 2rem 0; }
+    .feat-item {
+      display: flex; align-items: center; gap: 0.75rem;
+      margin-bottom: 1rem;
+      color: rgba(255,255,255,0.85);
+      font-size: 0.9rem;
+    }
+    .feat-item .feat-dot {
+      width: 32px; height: 32px; flex-shrink: 0;
+      background: rgba(255,255,255,0.15);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+
+    .demo-cards { display: flex; flex-direction: column; gap: 0.5rem; }
+    .demo-card {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 0.6rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 0.75rem;
+    }
+    .demo-card:hover { background: rgba(255,255,255,0.2); transform: translateX(4px); }
+    .demo-card .dc-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0;
+    }
+    .demo-card .dc-info { flex:1; }
+    .demo-card .dc-name { color:#fff; font-weight:600; font-size:0.82rem; line-height:1.2; }
+    .demo-card .dc-email { color:rgba(255,255,255,0.55); font-size:0.72rem; }
+    .demo-card .dc-arrow { color:rgba(255,255,255,0.4); }
+
+    /* ── Right panel ── */
+    .login-right {
+      flex: 1;
+      padding: 3rem 2.5rem;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .form-floating-custom .form-control {
+      border-radius: 12px;
+      border: 1.5px solid #e0e0e0;
+      padding: 0.75rem 1rem 0.75rem 2.8rem;
+      font-size: 0.9rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-floating-custom .form-control:focus {
+      border-color: #2e7d32;
+      box-shadow: 0 0 0 3px rgba(46,125,50,0.12);
+    }
+    .input-icon-wrap { position: relative; }
+    .input-icon-wrap .input-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: #9e9e9e; font-size: 1rem; pointer-events: none;
+    }
+    .input-icon-wrap .pass-toggle {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: #9e9e9e; cursor: pointer;
+      font-size: 1rem; padding: 0;
+    }
+    .input-icon-wrap .pass-toggle:hover { color: #2e7d32; }
+
+    .btn-login {
+      background: linear-gradient(135deg,#2e7d32,#43a047);
+      color: #fff; border: none;
+      border-radius: 12px;
+      padding: 0.85rem;
+      font-weight: 700; font-size: 1rem;
+      width: 100%;
+      box-shadow: 0 6px 20px rgba(46,125,50,0.35);
+      transition: all 0.25s;
+    }
+    .btn-login:hover {
+      background: linear-gradient(135deg,#1b5e20,#2e7d32);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(46,125,50,0.45);
+    }
+
+    .divider-text {
+      position: relative; text-align: center; color: #bdbdbd;
+      font-size: 0.8rem; margin: 1.25rem 0;
+    }
+    .divider-text::before, .divider-text::after {
+      content: ''; position: absolute; top: 50%;
+      width: calc(50% - 24px); height: 1px;
+      background: #e8e8e8;
+    }
+    .divider-text::before { left: 0; }
+    .divider-text::after  { right: 0; }
+
+    @media(max-width:768px) {
+      .login-left { display:none; }
+      .login-right { padding: 2.5rem 1.75rem; }
+      .login-card { max-width: 440px; }
+    }
+  </style>
+</head>
+<body>
+<div class="auth-bg">
+  <div class="login-card">
+
+    <!-- ── LEFT PANEL ── -->
+    <div class="login-left d-none d-md-flex flex-column">
+      <div>
+        <div class="brand-pill mb-3">
+          <div class="leaf"><i class="bi bi-recycle"></i></div>
+          Eco<span style="color:#fdd835">Saksham</span>
+        </div>
+        <h3 class="text-white fw-bold mt-3 mb-1" style="font-size:1.4rem">Welcome back! 👋</h3>
+        <p class="text-white-50 small">Your community needs you. Let's make it cleaner.</p>
+      </div>
+
+      <div class="left-features">
+        <div class="feat-item"><div class="feat-dot">📸</div><span>Report waste issues with photos & voice</span></div>
+        <div class="feat-item"><div class="feat-dot">🏆</div><span>Earn eco points for every resolved complaint</span></div>
+        <div class="feat-item"><div class="feat-dot">📊</div><span>Track BMC action in real-time</span></div>
+        <div class="feat-item"><div class="feat-dot">🤖</div><span>Ask the AI waste assistant anything</span></div>
+        <div class="feat-item"><div class="feat-dot">📚</div><span>Learn waste segregation in your language</span></div>
+      </div>
+
+      <div>
+        <p class="text-white-50 fw-semibold mb-2" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px">Try Demo Accounts</p>
+        <div class="demo-cards">
+          <div class="demo-card" onclick="fillDemo('resident@demo.com','demo123')">
+            <div class="dc-icon" style="background:rgba(76,175,80,0.25)"><i class="bi bi-house-fill text-white"></i></div>
+            <div class="dc-info">
+              <div class="dc-name">Community Resident</div>
+              <div class="dc-email">resident@demo.com</div>
+            </div>
+            <i class="bi bi-arrow-right dc-arrow"></i>
+          </div>
+          <div class="demo-card" onclick="fillDemo('bmc@demo.com','demo123')">
+            <div class="dc-icon" style="background:rgba(33,150,243,0.25)"><i class="bi bi-clipboard2-check-fill text-white"></i></div>
+            <div class="dc-info">
+              <div class="dc-name">BMC Worker</div>
+              <div class="dc-email">bmc@demo.com</div>
+            </div>
+            <i class="bi bi-arrow-right dc-arrow"></i>
+          </div>
+          <div class="demo-card" onclick="fillDemo('ngo@demo.com','demo123')">
+            <div class="dc-icon" style="background:rgba(156,39,176,0.25)"><i class="bi bi-graph-up-arrow text-white"></i></div>
+            <div class="dc-info">
+              <div class="dc-name">NGO Representative</div>
+              <div class="dc-email">ngo@demo.com</div>
+            </div>
+            <i class="bi bi-arrow-right dc-arrow"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RIGHT PANEL ── -->
+    <div class="login-right">
+      <!-- Mobile logo -->
+      <div class="d-flex d-md-none align-items-center gap-2 mb-4">
+        <div style="width:36px;height:36px;background:linear-gradient(135deg,#2e7d32,#43a047);border-radius:50% 50% 50% 10%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem">
+          <i class="bi bi-recycle"></i>
+        </div>
+        <span style="font-weight:700;font-size:1.1rem;color:#1b5e20">Eco<span style="color:#e6a817">Saksham</span></span>
+      </div>
+
+      <h2 class="fw-bold mb-1" style="font-size:1.75rem;color:#1a1a1a">Sign in</h2>
+      <p class="text-muted mb-4" style="font-size:0.9rem">Enter your credentials to access your dashboard</p>
+
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat }} alert-dismissible fade show py-2 rounded-3 mb-3" style="font-size:0.85rem">
+              <i class="bi bi-{% if cat=='success' %}check-circle-fill{% else %}exclamation-circle-fill{% endif %} me-2"></i>
+              {{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="/login">
+        <div class="mb-3">
+          <label class="form-label fw-semibold small text-muted text-uppercase" style="letter-spacing:0.4px">Email Address</label>
+          <div class="input-icon-wrap">
+            <i class="bi bi-envelope input-icon"></i>
+            <input type="email" name="email" id="loginEmail"
+              class="form-control" style="border-radius:12px;border:1.5px solid #e0e0e0;padding:0.75rem 1rem 0.75rem 2.8rem;font-size:0.9rem"
+              placeholder="you@example.com" required autocomplete="email"/>
+          </div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label fw-semibold small text-muted text-uppercase" style="letter-spacing:0.4px">Password</label>
+          <div class="input-icon-wrap">
+            <i class="bi bi-lock input-icon"></i>
+            <input type="password" name="password" id="loginPass"
+              class="form-control" style="border-radius:12px;border:1.5px solid #e0e0e0;padding:0.75rem 2.5rem 0.75rem 2.8rem;font-size:0.9rem"
+              placeholder="••••••••" required autocomplete="current-password"/>
+            <button type="button" class="pass-toggle" onclick="togglePass('loginPass',this)">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn-login mb-3">
+          <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+        </button>
+      </form>
+
+      <div class="divider-text">or use a demo account</div>
+
+      <!-- Mobile demo buttons -->
+      <div class="d-flex d-md-none flex-column gap-2 mb-4">
+        <button class="btn btn-outline-success btn-sm rounded-pill" onclick="fillDemo('resident@demo.com','demo123')">
+          <i class="bi bi-house me-1"></i>Resident Demo
+        </button>
+        <button class="btn btn-outline-primary btn-sm rounded-pill" onclick="fillDemo('bmc@demo.com','demo123')">
+          <i class="bi bi-clipboard2-check me-1"></i>BMC Worker Demo
+        </button>
+        <button class="btn btn-outline-secondary btn-sm rounded-pill" onclick="fillDemo('ngo@demo.com','demo123')">
+          <i class="bi bi-graph-up me-1"></i>NGO Demo
+        </button>
+      </div>
+
+      <!-- Demo quick-select (desktop hint) -->
+      <p class="text-muted text-center d-none d-md-block" style="font-size:0.8rem">
+        <i class="bi bi-arrow-left me-1"></i>Click a demo account on the left to auto-fill
+      </p>
+
+      <p class="text-center mt-3 mb-0" style="font-size:0.875rem">
+        New here?
+        <a href="/register" class="fw-semibold text-success text-decoration-none">Create a free account →</a>
+      </p>
+      <p class="text-center mt-2 mb-0">
+        <a href="/" class="text-muted text-decoration-none" style="font-size:0.8rem">
+          <i class="bi bi-arrow-left me-1"></i>Back to Home
+        </a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function fillDemo(email, pass) {
+  document.getElementById('loginEmail').value = email;
+  document.getElementById('loginPass').value = pass;
+  // Visual feedback
+  document.querySelectorAll('.demo-card').forEach(c => c.style.background = '');
+  event.currentTarget.style.background = 'rgba(255,255,255,0.25)';
+}
+function togglePass(id, btn) {
+  const inp = document.getElementById(id);
+  const icon = btn.querySelector('i');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  icon.className = inp.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+}
+// Focus styles
+document.querySelectorAll('.form-control').forEach(inp => {
+  inp.addEventListener('focus', () => {
+    inp.style.borderColor = '#2e7d32';
+    inp.style.boxShadow = '0 0 0 3px rgba(46,125,50,0.12)';
+  });
+  inp.addEventListener('blur', () => {
+    inp.style.borderColor = '#e0e0e0';
+    inp.style.boxShadow = 'none';
+  });
+});
+</script>
+</body>
+</html>

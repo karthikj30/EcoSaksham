@@ -1,0 +1,798 @@
+"""
+EcoSaksham - Waste Management Community Platform
+Flask Backend
+"""
+
+import os
+import json
+import uuid
+import sqlite3
+from datetime import datetime, date
+from functools import wraps
+
+from flask import (
+    Flask, render_template, request, redirect, url_for,
+    session, flash, jsonify, send_from_directory, g
+)
+from werkzeug.utils import secure_filename
+
+# ─────────────────────────── App Config ───────────────────────────
+
+app = Flask(__name__)
+app.secret_key = "ecosaksham_secret_2025"
+
+BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
+DB_PATH    = os.path.join(BASE_DIR, "database.db")
+
+ALLOWED_IMAGE = {"png", "jpg", "jpeg", "gif", "webp"}
+ALLOWED_AUDIO = {"mp3", "wav", "ogg", "m4a", "webm"}
+ALLOWED_VIDEO = {"mp4", "mov", "avi", "webm"}
+ALLOWED_ALL   = ALLOWED_IMAGE | ALLOWED_AUDIO | ALLOWED_VIDEO
+
+app.config["UPLOAD_FOLDER"]    = UPLOAD_DIR
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024   # 50 MB
+
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+# ─────────────────────────── Database ───────────────────────────
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA journal_mode=WAL")
+    return g.db
+
+@app.teardown_appcontext
+def close_db(exc):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+def init_db():
+    db = sqlite3.connect(DB_PATH)
+    db.row_factory = sqlite3.Row
+    c = db.cursor()
+
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS users (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        name      TEXT NOT NULL,
+        email     TEXT UNIQUE NOT NULL,
+        password  TEXT NOT NULL,
+        role      TEXT NOT NULL DEFAULT 'resident',  -- resident | bmc | ngo
+        points    INTEGER DEFAULT 0,
+        ward      TEXT DEFAULT '',
+        phone     TEXT DEFAULT '',
+        created   TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS complaints (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id     INTEGER NOT NULL,
+        title       TEXT NOT NULL,
+        description TEXT NOT NULL,
+        category    TEXT DEFAULT 'general',
+        ward        TEXT DEFAULT '',
+        status      TEXT DEFAULT 'pending',   -- pending | in_progress | resolved
+        image_path  TEXT DEFAULT '',
+        voice_path  TEXT DEFAULT '',
+        latitude    REAL DEFAULT 0,
+        longitude   REAL DEFAULT 0,
+        created     TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated     TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS responses (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        complaint_id   INTEGER NOT NULL,
+        responder_id   INTEGER NOT NULL,
+        message        TEXT DEFAULT '',
+        media_path     TEXT DEFAULT '',
+        media_type     TEXT DEFAULT '',   -- image | video | audio
+        created        TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(complaint_id) REFERENCES complaints(id),
+        FOREIGN KEY(responder_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS forum_posts (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id  INTEGER NOT NULL,
+        title    TEXT NOT NULL,
+        body     TEXT NOT NULL,
+        tag      TEXT DEFAULT 'suggestion',
+        votes    INTEGER DEFAULT 0,
+        created  TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS forum_comments (
+        id      INTEGER PRIMARY KEY AUTOINCREMENT,
+        post_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        body    TEXT NOT NULL,
+        created TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(post_id) REFERENCES forum_posts(id),
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS meetings (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        organizer_id INTEGER NOT NULL,
+        title        TEXT NOT NULL,
+        description  TEXT DEFAULT '',
+        meeting_date TEXT NOT NULL,
+        meeting_time TEXT NOT NULL,
+        location     TEXT DEFAULT '',
+        mode         TEXT DEFAULT 'offline',  -- online | offline
+        link         TEXT DEFAULT '',
+        attendees    TEXT DEFAULT '[]',        -- JSON array of user IDs
+        created      TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(organizer_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS learning_modules (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        title     TEXT NOT NULL,
+        content   TEXT NOT NULL,
+        category  TEXT DEFAULT 'segregation',
+        lang      TEXT DEFAULT 'en',
+        created   TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id   INTEGER NOT NULL,
+        message   TEXT NOT NULL,
+        type      TEXT DEFAULT 'info',
+        is_read   INTEGER DEFAULT 0,
+        created   TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS impact_reports (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        month           TEXT NOT NULL,
+        year            INTEGER NOT NULL,
+        total_complaints INTEGER DEFAULT 0,
+        resolved        INTEGER DEFAULT 0,
+        pending         INTEGER DEFAULT 0,
+        top_ward        TEXT DEFAULT '',
+        top_resident    TEXT DEFAULT '',
+        generated       TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # Seed demo users if empty
+    existing = db.execute("SELECT COUNT(*) as cnt FROM users").fetchone()["cnt"]
+    if existing == 0:
+        demo_users = [
+            ("Priya Sharma",  "resident@demo.com", "demo123", "resident", 120, "Ward 5", "9876543210"),
+            ("Raj Kumar",     "bmc@demo.com",      "demo123", "bmc",      0,   "Ward 5", "9876543211"),
+            ("Anjali Mehta",  "ngo@demo.com",      "demo123", "ngo",      0,   "All",    "9876543212"),
+        ]
+        for u in demo_users:
+            db.execute(
+                "INSERT INTO users (name,email,password,role,points,ward,phone) VALUES (?,?,?,?,?,?,?)", u
+            )
+
+    # Seed learning modules
+    modules_count = db.execute("SELECT COUNT(*) as cnt FROM learning_modules").fetchone()["cnt"]
+    if modules_count == 0:
+        modules = [
+            ("What is Waste Segregation?",
+             "Waste segregation means separating dry, wet, and hazardous waste at the source. Use GREEN bins for wet/organic waste, BLUE bins for dry/recyclable waste, and RED bins for hazardous/e-waste.",
+             "segregation", "en"),
+            ("Composting at Home",
+             "You can compost kitchen waste like vegetable peels, fruit scraps, and leftover food. Use a compost bin or pit. In 4-6 weeks you get nutrient-rich manure for plants.",
+             "composting", "en"),
+            ("Plastic-Free Living",
+             "Replace single-use plastics with cloth bags, steel bottles, and bamboo products. Say NO to plastic straws. Plastic takes 400+ years to decompose.",
+             "awareness", "en"),
+            ("E-Waste Disposal",
+             "Old phones, batteries, bulbs, and electronics are hazardous. Never throw them in regular bins. Drop them at authorised e-waste collection centers.",
+             "ewaste", "en"),
+            ("Dry vs Wet Waste",
+             "Wet waste: food scraps, garden waste (biodegradable). Dry waste: paper, plastic, metal, glass (recyclable). Separating them increases recycling by 60%.",
+             "segregation", "en"),
+        ]
+        for m in modules:
+            db.execute(
+                "INSERT INTO learning_modules (title,content,category,lang) VALUES (?,?,?,?)", m
+            )
+
+    db.commit()
+    db.close()
+
+# ─────────────────────────── Helpers ───────────────────────────
+
+def allowed_file(filename, allowed_set):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in allowed_set
+
+def save_upload(file, allowed_set):
+    if file and file.filename and allowed_file(file.filename, allowed_set):
+        ext = file.filename.rsplit(".", 1)[1].lower()
+        unique_name = f"{uuid.uuid4().hex}.{ext}"
+        path = os.path.join(app.config["UPLOAD_FOLDER"], unique_name)
+        file.save(path)
+        return unique_name
+    return ""
+
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Please log in first.", "warning")
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return decorated
+
+def role_required(*roles):
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            if session.get("role") not in roles:
+                flash("Access denied.", "danger")
+                return redirect(url_for("index"))
+            return f(*args, **kwargs)
+        return decorated
+    return decorator
+
+def add_notification(db, user_id, message, ntype="info"):
+    db.execute(
+        "INSERT INTO notifications (user_id,message,type) VALUES (?,?,?)",
+        (user_id, message, ntype)
+    )
+
+def get_unread_count(db, user_id):
+    row = db.execute(
+        "SELECT COUNT(*) as cnt FROM notifications WHERE user_id=? AND is_read=0", (user_id,)
+    ).fetchone()
+    return row["cnt"] if row else 0
+
+# ─────────────────────────── Auth Routes ───────────────────────────
+
+@app.route("/")
+def home():
+    if "user_id" in session:
+        role = session.get("role")
+        if role == "bmc":
+            return redirect(url_for("bmc_dashboard"))
+        elif role == "ngo":
+            return redirect(url_for("ngo_dashboard"))
+        return redirect(url_for("index"))
+    # Unauthenticated → show beautiful landing page with live stats
+    db = get_db()
+    stats = {
+        "complaints": db.execute("SELECT COUNT(*) as n FROM complaints").fetchone()["n"],
+        "resolved":   db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='resolved'").fetchone()["n"],
+        "residents":  db.execute("SELECT COUNT(*) as n FROM users WHERE role='resident'").fetchone()["n"],
+        "wards":      db.execute("SELECT COUNT(DISTINCT ward) as n FROM complaints").fetchone()["n"],
+    }
+    return render_template("landing.html", stats=stats)
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email    = request.form.get("email", "").strip()
+        password = request.form.get("password", "").strip()
+        db = get_db()
+        user = db.execute(
+            "SELECT * FROM users WHERE email=? AND password=?", (email, password)
+        ).fetchone()
+        if user:
+            session["user_id"]   = user["id"]
+            session["user_name"] = user["name"]
+            session["role"]      = user["role"]
+            session["ward"]      = user["ward"]
+            flash(f"Welcome back, {user['name']}!", "success")
+            if user["role"] == "bmc":
+                return redirect(url_for("bmc_dashboard"))
+            elif user["role"] == "ngo":
+                return redirect(url_for("ngo_dashboard"))
+            return redirect(url_for("index"))
+        flash("Invalid email or password.", "danger")
+    return render_template("login.html")
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        name     = request.form.get("name", "").strip()
+        email    = request.form.get("email", "").strip()
+        password = request.form.get("password", "").strip()
+        role     = request.form.get("role", "resident")
+        ward     = request.form.get("ward", "").strip()
+        phone    = request.form.get("phone", "").strip()
+        db = get_db()
+        try:
+            db.execute(
+                "INSERT INTO users (name,email,password,role,ward,phone) VALUES (?,?,?,?,?,?)",
+                (name, email, password, role, ward, phone)
+            )
+            db.commit()
+            flash("Account created! Please log in.", "success")
+            return redirect(url_for("login"))
+        except sqlite3.IntegrityError:
+            flash("Email already registered.", "danger")
+    return render_template("register.html")
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("Logged out successfully.", "info")
+    return redirect(url_for("login"))
+
+# ─────────────────────────── Resident Dashboard ───────────────────────────
+
+@app.route("/dashboard")
+@login_required
+def index():
+    db = get_db()
+    uid = session["user_id"]
+
+    complaints = db.execute(
+        "SELECT c.*, u.name as user_name FROM complaints c JOIN users u ON c.user_id=u.id WHERE c.user_id=? ORDER BY c.created DESC",
+        (uid,)
+    ).fetchall()
+
+    leaderboard = db.execute(
+        "SELECT id, name, points, ward FROM users WHERE role='resident' ORDER BY points DESC LIMIT 10"
+    ).fetchall()
+
+    modules = db.execute("SELECT * FROM learning_modules ORDER BY id").fetchall()
+
+    forum_posts = db.execute(
+        "SELECT p.*, u.name as author FROM forum_posts p JOIN users u ON p.user_id=u.id ORDER BY p.created DESC LIMIT 10"
+    ).fetchall()
+
+    notifications = db.execute(
+        "SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 20", (uid,)
+    ).fetchall()
+    unread = get_unread_count(db, uid)
+
+    user = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+
+    return render_template(
+        "index.html",
+        complaints=complaints,
+        leaderboard=leaderboard,
+        modules=modules,
+        forum_posts=forum_posts,
+        notifications=notifications,
+        unread=unread,
+        user=user,
+    )
+
+@app.route("/complaint/new", methods=["POST"])
+@login_required
+def new_complaint():
+    db  = get_db()
+    uid = session["user_id"]
+
+    title       = request.form.get("title", "").strip()
+    description = request.form.get("description", "").strip()
+    category    = request.form.get("category", "general")
+    ward        = request.form.get("ward", session.get("ward", ""))
+    lat         = request.form.get("latitude", 0)
+    lon         = request.form.get("longitude", 0)
+
+    image_path = save_upload(request.files.get("image"), ALLOWED_IMAGE)
+    voice_path = save_upload(request.files.get("voice"), ALLOWED_AUDIO)
+
+    db.execute(
+        """INSERT INTO complaints
+           (user_id,title,description,category,ward,image_path,voice_path,latitude,longitude)
+           VALUES (?,?,?,?,?,?,?,?,?)""",
+        (uid, title, description, category, ward, image_path, voice_path, lat, lon)
+    )
+
+    # Award points to resident
+    db.execute("UPDATE users SET points=points+10 WHERE id=?", (uid,))
+
+    # Notify BMC workers in same ward
+    bmc_workers = db.execute(
+        "SELECT id FROM users WHERE role='bmc' AND (ward=? OR ward='All')", (ward,)
+    ).fetchall()
+    for w in bmc_workers:
+        add_notification(db, w["id"],
+            f"New complaint in {ward}: {title}", "alert")
+
+    db.commit()
+    flash("Complaint submitted successfully! +10 points awarded.", "success")
+    return redirect(url_for("index"))
+
+@app.route("/forum/post", methods=["POST"])
+@login_required
+def forum_post():
+    db  = get_db()
+    uid = session["user_id"]
+    title = request.form.get("title", "").strip()
+    body  = request.form.get("body", "").strip()
+    tag   = request.form.get("tag", "suggestion")
+    db.execute(
+        "INSERT INTO forum_posts (user_id,title,body,tag) VALUES (?,?,?,?)",
+        (uid, title, body, tag)
+    )
+    db.commit()
+    flash("Post submitted to forum.", "success")
+    return redirect(url_for("index"))
+
+@app.route("/forum/comment", methods=["POST"])
+@login_required
+def forum_comment():
+    db     = get_db()
+    uid    = session["user_id"]
+    post_id = request.form.get("post_id")
+    body    = request.form.get("body", "").strip()
+    db.execute(
+        "INSERT INTO forum_comments (post_id,user_id,body) VALUES (?,?,?)",
+        (post_id, uid, body)
+    )
+    db.commit()
+    flash("Comment added.", "success")
+    return redirect(url_for("index"))
+
+@app.route("/notifications/read", methods=["POST"])
+@login_required
+def mark_notifications_read():
+    db  = get_db()
+    uid = session["user_id"]
+    db.execute("UPDATE notifications SET is_read=1 WHERE user_id=?", (uid,))
+    db.commit()
+    return jsonify({"status": "ok"})
+
+# ─────────────────────────── BMC Dashboard ───────────────────────────
+
+@app.route("/bmc")
+@login_required
+@role_required("bmc", "ngo")
+def bmc_dashboard():
+    db   = get_db()
+    uid  = session["user_id"]
+    ward = session.get("ward", "")
+
+    if session["role"] == "bmc":
+        complaints = db.execute(
+            """SELECT c.*, u.name as user_name FROM complaints c
+               JOIN users u ON c.user_id=u.id
+               WHERE c.ward=? OR ?=''
+               ORDER BY c.created DESC""",
+            (ward, ward)
+        ).fetchall()
+    else:
+        complaints = db.execute(
+            """SELECT c.*, u.name as user_name FROM complaints c
+               JOIN users u ON c.user_id=u.id
+               ORDER BY c.created DESC"""
+        ).fetchall()
+
+    meetings = db.execute(
+        """SELECT m.*, u.name as organizer_name FROM meetings m
+           JOIN users u ON m.organizer_id=u.id
+           ORDER BY m.meeting_date DESC LIMIT 20"""
+    ).fetchall()
+
+    unread = get_unread_count(db, uid)
+    notifications = db.execute(
+        "SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 20", (uid,)
+    ).fetchall()
+
+    return render_template(
+        "bmc.html",
+        complaints=complaints,
+        meetings=meetings,
+        notifications=notifications,
+        unread=unread,
+    )
+
+@app.route("/complaint/<int:cid>/respond", methods=["POST"])
+@login_required
+@role_required("bmc", "ngo")
+def respond_complaint(cid):
+    db  = get_db()
+    uid = session["user_id"]
+
+    message    = request.form.get("message", "").strip()
+    new_status = request.form.get("status", "in_progress")
+    media_file = request.files.get("media")
+    media_path = ""
+    media_type = ""
+
+    if media_file and media_file.filename:
+        ext = media_file.filename.rsplit(".", 1)[-1].lower()
+        if ext in ALLOWED_IMAGE:
+            media_path = save_upload(media_file, ALLOWED_IMAGE)
+            media_type = "image"
+        elif ext in ALLOWED_VIDEO:
+            media_path = save_upload(media_file, ALLOWED_VIDEO)
+            media_type = "video"
+        elif ext in ALLOWED_AUDIO:
+            media_path = save_upload(media_file, ALLOWED_AUDIO)
+            media_type = "audio"
+
+    db.execute(
+        "INSERT INTO responses (complaint_id,responder_id,message,media_path,media_type) VALUES (?,?,?,?,?)",
+        (cid, uid, message, media_path, media_type)
+    )
+    db.execute(
+        "UPDATE complaints SET status=?, updated=CURRENT_TIMESTAMP WHERE id=?",
+        (new_status, cid)
+    )
+
+    # Notify the resident
+    complaint = db.execute("SELECT * FROM complaints WHERE id=?", (cid,)).fetchone()
+    if complaint:
+        add_notification(db, complaint["user_id"],
+            f"Your complaint '{complaint['title']}' status updated to '{new_status}'.", "update")
+        if new_status == "resolved":
+            db.execute("UPDATE users SET points=points+20 WHERE id=?", (complaint["user_id"],))
+
+    db.commit()
+    flash("Response submitted successfully.", "success")
+    return redirect(url_for("bmc_dashboard"))
+
+@app.route("/meeting/schedule", methods=["POST"])
+@login_required
+@role_required("bmc", "ngo")
+def schedule_meeting():
+    db  = get_db()
+    uid = session["user_id"]
+
+    title       = request.form.get("title", "").strip()
+    description = request.form.get("description", "").strip()
+    date_str    = request.form.get("meeting_date", "")
+    time_str    = request.form.get("meeting_time", "")
+    location    = request.form.get("location", "").strip()
+    mode        = request.form.get("mode", "offline")
+    link        = request.form.get("link", "").strip()
+
+    db.execute(
+        """INSERT INTO meetings
+           (organizer_id,title,description,meeting_date,meeting_time,location,mode,link)
+           VALUES (?,?,?,?,?,?,?,?)""",
+        (uid, title, description, date_str, time_str, location, mode, link)
+    )
+
+    # Notify all users
+    all_users = db.execute("SELECT id FROM users").fetchall()
+    for u in all_users:
+        add_notification(db, u["id"],
+            f"New meeting scheduled: '{title}' on {date_str} at {time_str}", "meeting")
+
+    db.commit()
+    flash("Meeting scheduled and all users notified.", "success")
+    return redirect(url_for("bmc_dashboard") if session["role"] == "bmc" else url_for("ngo_dashboard"))
+
+# ─────────────────────────── NGO Dashboard ───────────────────────────
+
+@app.route("/ngo")
+@login_required
+@role_required("ngo")
+def ngo_dashboard():
+    db  = get_db()
+    uid = session["user_id"]
+
+    all_complaints = db.execute(
+        """SELECT c.*, u.name as user_name FROM complaints c
+           JOIN users u ON c.user_id=u.id
+           ORDER BY c.created DESC"""
+    ).fetchall()
+
+    stats = {
+        "total":      db.execute("SELECT COUNT(*) as n FROM complaints").fetchone()["n"],
+        "pending":    db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='pending'").fetchone()["n"],
+        "in_progress":db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='in_progress'").fetchone()["n"],
+        "resolved":   db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='resolved'").fetchone()["n"],
+        "residents":  db.execute("SELECT COUNT(*) as n FROM users WHERE role='resident'").fetchone()["n"],
+        "bmc_workers":db.execute("SELECT COUNT(*) as n FROM users WHERE role='bmc'").fetchone()["n"],
+    }
+
+    ward_stats = db.execute(
+        """SELECT ward, COUNT(*) as total,
+           SUM(CASE WHEN status='resolved' THEN 1 ELSE 0 END) as resolved
+           FROM complaints GROUP BY ward ORDER BY total DESC"""
+    ).fetchall()
+
+    top_residents = db.execute(
+        "SELECT name, points, ward FROM users WHERE role='resident' ORDER BY points DESC LIMIT 5"
+    ).fetchall()
+
+    meetings = db.execute(
+        """SELECT m.*, u.name as organizer_name FROM meetings m
+           JOIN users u ON m.organizer_id=u.id
+           ORDER BY m.meeting_date DESC"""
+    ).fetchall()
+
+    forum_posts = db.execute(
+        "SELECT p.*, u.name as author FROM forum_posts p JOIN users u ON p.user_id=u.id ORDER BY p.created DESC"
+    ).fetchall()
+
+    impact = db.execute(
+        "SELECT * FROM impact_reports ORDER BY generated DESC LIMIT 6"
+    ).fetchall()
+
+    unread = get_unread_count(db, uid)
+    notifications = db.execute(
+        "SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 20", (uid,)
+    ).fetchall()
+
+    return render_template(
+        "ngo.html",
+        all_complaints=all_complaints,
+        stats=stats,
+        ward_stats=ward_stats,
+        top_residents=top_residents,
+        meetings=meetings,
+        forum_posts=forum_posts,
+        impact=impact,
+        notifications=notifications,
+        unread=unread,
+    )
+
+@app.route("/impact/generate", methods=["POST"])
+@login_required
+@role_required("ngo")
+def generate_impact():
+    db   = get_db()
+    now  = datetime.now()
+    month = now.strftime("%B")
+    year  = now.year
+
+    total      = db.execute("SELECT COUNT(*) as n FROM complaints").fetchone()["n"]
+    resolved   = db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='resolved'").fetchone()["n"]
+    pending    = db.execute("SELECT COUNT(*) as n FROM complaints WHERE status='pending'").fetchone()["n"]
+    top_ward_r = db.execute(
+        "SELECT ward, COUNT(*) as n FROM complaints GROUP BY ward ORDER BY n DESC LIMIT 1"
+    ).fetchone()
+    top_res_r  = db.execute(
+        "SELECT name FROM users WHERE role='resident' ORDER BY points DESC LIMIT 1"
+    ).fetchone()
+
+    top_ward = top_ward_r["ward"] if top_ward_r else "-"
+    top_res  = top_res_r["name"]  if top_res_r  else "-"
+
+    db.execute(
+        """INSERT INTO impact_reports
+           (month,year,total_complaints,resolved,pending,top_ward,top_resident)
+           VALUES (?,?,?,?,?,?,?)""",
+        (month, year, total, resolved, pending, top_ward, top_res)
+    )
+    db.commit()
+    flash(f"Monthly impact report for {month} {year} generated.", "success")
+    return redirect(url_for("ngo_dashboard"))
+
+# ─────────────────────────── API Endpoints ───────────────────────────
+
+@app.route("/api/complaints")
+@login_required
+def api_complaints():
+    db = get_db()
+    ward = request.args.get("ward", "")
+    status = request.args.get("status", "")
+    query = "SELECT c.*, u.name as user_name FROM complaints c JOIN users u ON c.user_id=u.id WHERE 1=1"
+    params = []
+    if ward:
+        query += " AND c.ward=?"
+        params.append(ward)
+    if status:
+        query += " AND c.status=?"
+        params.append(status)
+    query += " ORDER BY c.created DESC"
+    rows = db.execute(query, params).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route("/api/complaint/<int:cid>/responses")
+@login_required
+def api_responses(cid):
+    db = get_db()
+    rows = db.execute(
+        """SELECT r.*, u.name as responder_name FROM responses r
+           JOIN users u ON r.responder_id=u.id
+           WHERE r.complaint_id=? ORDER BY r.created""",
+        (cid,)
+    ).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route("/api/leaderboard")
+def api_leaderboard():
+    db = get_db()
+    rows = db.execute(
+        "SELECT id, name, points, ward FROM users WHERE role='resident' ORDER BY points DESC LIMIT 10"
+    ).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route("/api/tts", methods=["POST"])
+@login_required
+def tts_stub():
+    """
+    Stub for Local Language TTS API integration.
+    In production, call IndicTTS / Google Cloud TTS / MaryTTS here.
+    """
+    data = request.get_json()
+    text = data.get("text", "")
+    lang = data.get("lang", "en")
+    # TODO: integrate with real TTS service
+    return jsonify({
+        "status": "ok",
+        "message": f"TTS request received for language '{lang}'",
+        "text": text,
+        "audio_url": None   # Replace with actual TTS audio URL
+    })
+
+@app.route("/api/sms/send", methods=["POST"])
+@login_required
+def sms_stub():
+    """
+    Stub for SMS Alerts (integrate Twilio / MSG91 / Gupshup here).
+    """
+    data  = request.get_json()
+    phone = data.get("phone", "")
+    msg   = data.get("message", "")
+    # TODO: integrate with SMS provider
+    print(f"[SMS STUB] To: {phone} | Msg: {msg}")
+    return jsonify({"status": "queued", "to": phone})
+
+@app.route("/api/whatsapp/send", methods=["POST"])
+@login_required
+def whatsapp_stub():
+    """
+    Stub for WhatsApp Bot (integrate Twilio WhatsApp / Wati / 360Dialog here).
+    """
+    data  = request.get_json()
+    phone = data.get("phone", "")
+    msg   = data.get("message", "")
+    # TODO: integrate with WhatsApp provider
+    print(f"[WHATSAPP STUB] To: {phone} | Msg: {msg}")
+    return jsonify({"status": "queued", "to": phone})
+
+@app.route("/api/voice-assistant", methods=["POST"])
+@login_required
+def voice_assistant():
+    """
+    Voice-Based Waste Assistant.
+    Matches user voice query (transcript) to FAQ/module answers.
+    """
+    data  = request.get_json()
+    query = data.get("query", "").lower()
+
+    answers = {
+        "segregation": "Separate your waste into green (wet), blue (dry), and red (hazardous) bins.",
+        "compost":     "Composting takes 4-6 weeks. Use vegetable peels, fruit scraps.",
+        "plastic":     "Replace single-use plastics with cloth bags and steel bottles.",
+        "ewaste":      "Drop e-waste at authorised collection centers. Never in regular bins.",
+        "complaint":   "Go to your dashboard and tap 'New Complaint' to upload photo or voice.",
+    }
+    for keyword, answer in answers.items():
+        if keyword in query:
+            return jsonify({"answer": answer})
+
+    return jsonify({"answer": "I'm not sure about that. Please contact your local BMC office or use our forum."})
+
+# ─────────────────────────── File Serving ───────────────────────────
+
+@app.route("/uploads/<path:filename>")
+def uploaded_file(filename):
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+# ─────────────────────────── Error Handlers ───────────────────────────
+
+@app.errorhandler(404)
+def not_found(e):
+    return render_template("base.html"), 404
+
+@app.errorhandler(413)
+def too_large(e):
+    flash("File too large. Maximum size is 50 MB.", "danger")
+    return redirect(request.referrer or url_for("index"))
+
+# ─────────────────────────── Entry Point ───────────────────────────
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=5000)
+    args, _ = parser.parse_known_args()
+    init_db()
+    app.run(debug=True, host="0.0.0.0", port=args.port)

@@ -1,0 +1,433 @@
+{% extends "base.html" %}
+{% block title %}BMC Worker Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 px-3 px-md-4">
+
+  <!-- ══ Header ══ -->
+  <div class="eco-banner mb-4 rounded-4 p-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <h4 class="fw-bold text-white mb-1">
+        <i class="bi bi-clipboard2-check-fill me-2"></i>BMC Worker Portal
+      </h4>
+      <p class="text-white-50 mb-0 small">Ward: {{ session.ward or 'All' }} &nbsp;|&nbsp; Role: {{ session.role|upper }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn btn-warning fw-semibold" data-bs-toggle="modal" data-bs-target="#meetingModal">
+        <i class="bi bi-calendar-plus-fill me-1"></i> Schedule Meeting
+      </button>
+      <button class="btn btn-outline-light" data-bs-toggle="modal" data-bs-target="#filterModal">
+        <i class="bi bi-funnel me-1"></i> Filter
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ Summary Cards ══ -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="stat-card text-center p-3 rounded-4 bg-white shadow-sm">
+        <div class="stat-icon bg-warning-subtle rounded-circle mx-auto mb-2"><i class="bi bi-hourglass-split text-warning fs-4"></i></div>
+        <h3 class="fw-bold mb-0">{{ complaints|selectattr('status','eq','pending')|list|length }}</h3>
+        <small class="text-muted">Pending</small>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card text-center p-3 rounded-4 bg-white shadow-sm">
+        <div class="stat-icon bg-primary-subtle rounded-circle mx-auto mb-2"><i class="bi bi-arrow-repeat text-primary fs-4"></i></div>
+        <h3 class="fw-bold mb-0">{{ complaints|selectattr('status','eq','in_progress')|list|length }}</h3>
+        <small class="text-muted">In Progress</small>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card text-center p-3 rounded-4 bg-white shadow-sm">
+        <div class="stat-icon bg-success-subtle rounded-circle mx-auto mb-2"><i class="bi bi-check-circle-fill text-success fs-4"></i></div>
+        <h3 class="fw-bold mb-0">{{ complaints|selectattr('status','eq','resolved')|list|length }}</h3>
+        <small class="text-muted">Resolved</small>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card text-center p-3 rounded-4 bg-white shadow-sm">
+        <div class="stat-icon bg-info-subtle rounded-circle mx-auto mb-2"><i class="bi bi-list-check text-info fs-4"></i></div>
+        <h3 class="fw-bold mb-0">{{ complaints|length }}</h3>
+        <small class="text-muted">Total</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+
+    <!-- ══ COMPLAINTS TABLE ══ -->
+    <div class="col-lg-8">
+      <div class="card shadow-sm border-0 rounded-4 mb-4">
+        <div class="card-header eco-card-header d-flex justify-content-between align-items-center rounded-top-4">
+          <span><i class="bi bi-megaphone me-2"></i>Assigned Complaints</span>
+          <!-- Search -->
+          <input type="text" id="complaintSearch" class="form-control form-control-sm w-auto rounded-pill"
+            placeholder="🔍 Search..." oninput="filterComplaints()" style="max-width:200px"/>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="complaintsTable">
+              <thead class="table-light">
+                <tr>
+                  <th>#</th>
+                  <th>Resident</th>
+                  <th>Complaint</th>
+                  <th>Category</th>
+                  <th>Ward</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in complaints %}
+                <tr class="complaint-row">
+                  <td class="text-muted small">{{ c.id }}</td>
+                  <td>
+                    <div class="fw-semibold small">{{ c.user_name }}</div>
+                  </td>
+                  <td>
+                    <div class="fw-semibold">{{ c.title }}</div>
+                    <small class="text-muted">{{ c.description[:60] }}{% if c.description|length > 60 %}...{% endif %}</small>
+                  </td>
+                  <td><span class="badge bg-secondary">{{ c.category }}</span></td>
+                  <td class="small">{{ c.ward }}</td>
+                  <td>
+                    <span class="badge
+                      {% if c.status=='resolved' %}bg-success
+                      {% elif c.status=='in_progress' %}bg-primary
+                      {% else %}bg-warning text-dark{% endif %}">
+                      {{ c.status|replace('_',' ')|title }}
+                    </span>
+                  </td>
+                  <td class="text-muted small">{{ c.created[:10] }}</td>
+                  <td>
+                    <div class="d-flex gap-1">
+                      <button class="btn btn-sm btn-outline-info rounded-pill"
+                        onclick="viewBMCComplaint({{ c.id }},'{{ c.title }}','{{ c.description }}','{{ c.image_path }}','{{ c.voice_path }}','{{ c.status }}','{{ c.user_name }}','{{ c.ward }}')">
+                        <i class="bi bi-eye"></i>
+                      </button>
+                      <button class="btn btn-sm btn-success rounded-pill"
+                        onclick="openRespondModal({{ c.id }},'{{ c.title }}')">
+                        <i class="bi bi-reply-fill"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="8" class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>No complaints assigned yet.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ RIGHT COLUMN ══ -->
+    <div class="col-lg-4">
+
+      <!-- Progress Chart -->
+      <div class="card shadow-sm border-0 rounded-4 mb-4">
+        <div class="card-header eco-card-header rounded-top-4">
+          <i class="bi bi-pie-chart-fill me-2"></i>Resolution Overview
+        </div>
+        <div class="card-body p-3 text-center">
+          <canvas id="bmcChart" width="200" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- Meetings -->
+      <div class="card shadow-sm border-0 rounded-4 mb-4">
+        <div class="card-header eco-card-header d-flex justify-content-between align-items-center rounded-top-4">
+          <span><i class="bi bi-calendar-event me-2"></i>Meetings</span>
+          <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#meetingModal">
+            <i class="bi bi-plus"></i>
+          </button>
+        </div>
+        <div class="card-body p-3">
+          {% if meetings %}
+            {% for m in meetings[:5] %}
+            <div class="meeting-item rounded-3 p-3 mb-2 bg-light border-start border-3 border-primary">
+              <div class="fw-semibold small">{{ m.title }}</div>
+              <div class="d-flex gap-3 text-muted" style="font-size:0.75rem">
+                <span><i class="bi bi-calendar me-1"></i>{{ m.meeting_date }}</span>
+                <span><i class="bi bi-clock me-1"></i>{{ m.meeting_time }}</span>
+              </div>
+              <div class="d-flex gap-3 text-muted" style="font-size:0.75rem">
+                <span><i class="bi bi-geo-alt me-1"></i>{{ m.location or 'TBD' }}</span>
+                <span class="badge
+                  {% if m.mode=='online' %}bg-info{% else %}bg-secondary{% endif %} text-white">
+                  {{ m.mode }}
+                </span>
+              </div>
+              {% if m.link %}
+              <a href="{{ m.link }}" target="_blank" class="btn btn-sm btn-outline-primary mt-1 rounded-pill">
+                <i class="bi bi-camera-video me-1"></i>Join
+              </a>
+              {% endif %}
+              <small class="d-block text-muted mt-1">Organized by: {{ m.organizer_name }}</small>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted text-center py-3 small">No meetings scheduled.</p>
+          {% endif %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════ MODALS ══════════ -->
+
+<!-- View Complaint (BMC) -->
+<div class="modal fade" id="bmcViewModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header eco-modal-header rounded-top-4">
+        <h5 class="modal-title text-white" id="bmcViewTitle"></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4" id="bmcViewBody"></div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-success rounded-pill" id="bmcViewRespondBtn">
+          <i class="bi bi-reply-fill me-1"></i>Respond
+        </button>
+        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Respond Modal -->
+<div class="modal fade" id="respondModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header eco-modal-header rounded-top-4">
+        <h5 class="modal-title text-white"><i class="bi bi-reply-fill me-2"></i>Send Response</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="respondForm" enctype="multipart/form-data">
+        <div class="modal-body p-4">
+          <div class="alert alert-info rounded-3 py-2 mb-3">
+            <i class="bi bi-info-circle me-2"></i>Responding to: <strong id="respondTitle"></strong>
+          </div>
+
+          <!-- Status -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Update Status *</label>
+            <select name="status" class="form-select rounded-3">
+              <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved ✔</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+
+          <!-- Message -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Message</label>
+            <textarea name="message" class="form-control rounded-3" rows="3" placeholder="Describe the action taken..."></textarea>
+          </div>
+
+          <!-- Media Upload — Photo / Video / Voice -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold"><i class="bi bi-paperclip me-1"></i>Attach Media (Photo / Video / Voice)</label>
+            <input type="file" name="media" id="bmcMediaUpload" class="form-control rounded-3"
+              accept="image/*,video/*,audio/*" onchange="previewBMCMedia(this)" />
+            <div id="bmcMediaPreview" class="mt-2"></div>
+          </div>
+
+          <!-- OR Record Voice -->
+          <div class="mb-3 border rounded-3 p-3 bg-light">
+            <label class="form-label fw-semibold small"><i class="bi bi-mic me-1"></i>Or Record Voice Response</label>
+            <div class="d-flex gap-2 align-items-center">
+              <button type="button" class="btn btn-sm btn-danger rounded-pill" id="bmcRecBtn" onclick="toggleBMCRecording()">
+                <i class="bi bi-mic-fill me-1"></i>Record
+              </button>
+              <span id="bmcRecStatus" class="text-muted small">Not recording</span>
+              <span id="bmcRecTimer" class="badge bg-danger" style="display:none">00:00</span>
+            </div>
+            <audio id="bmcVoicePlayback" controls class="w-100 mt-2" style="display:none;height:36px"></audio>
+          </div>
+
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success px-4 rounded-pill">
+            <i class="bi bi-send-fill me-2"></i>Send Response
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule Meeting Modal -->
+<div class="modal fade" id="meetingModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header eco-modal-header rounded-top-4">
+        <h5 class="modal-title text-white"><i class="bi bi-calendar-plus-fill me-2"></i>Schedule Meeting</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="/meeting/schedule">
+        <div class="modal-body p-4">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label fw-semibold">Meeting Title *</label>
+              <input type="text" name="title" class="form-control rounded-3" required
+                placeholder="e.g. Monthly Ward Cleanliness Review" />
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Description</label>
+              <textarea name="description" class="form-control rounded-3" rows="2"
+                placeholder="Agenda / purpose of the meeting..."></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Date *</label>
+              <input type="date" name="meeting_date" class="form-control rounded-3" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Time *</label>
+              <input type="time" name="meeting_time" class="form-control rounded-3" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Mode</label>
+              <select name="mode" class="form-select rounded-3" id="meetingMode" onchange="toggleMeetingLink()">
+                <option value="offline">Offline (In-person)</option>
+                <option value="online">Online (Video Call)</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Location / Venue</label>
+              <input type="text" name="location" class="form-control rounded-3" placeholder="e.g. BMC Office, Ward 5" />
+            </div>
+            <div class="col-12" id="meetingLinkDiv" style="display:none">
+              <label class="form-label fw-semibold">Meeting Link</label>
+              <input type="url" name="link" class="form-control rounded-3" placeholder="https://meet.google.com/..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success px-4 rounded-pill">
+            <i class="bi bi-calendar-check me-2"></i>Schedule &amp; Notify All
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Chart ──
+(function() {
+  const pending    = {{ complaints|selectattr('status','eq','pending')|list|length }};
+  const inProgress = {{ complaints|selectattr('status','eq','in_progress')|list|length }};
+  const resolved   = {{ complaints|selectattr('status','eq','resolved')|list|length }};
+
+  const ctx = document.getElementById('bmcChart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Pending', 'In Progress', 'Resolved'],
+        datasets: [{
+          data: [pending, inProgress, resolved],
+          backgroundColor: ['#ffc107','#0d6efd','#198754'],
+          borderWidth: 2,
+          borderColor: '#fff'
+        }]
+      },
+      options: {
+        cutout: '65%',
+        plugins: {
+          legend: { position: 'bottom', labels: { padding: 15, font: { size: 12 } } }
+        }
+      }
+    });
+  }
+})();
+
+// ── Search / Filter ──
+function filterComplaints() {
+  const q = document.getElementById('complaintSearch').value.toLowerCase();
+  document.querySelectorAll('.complaint-row').forEach(row => {
+    row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// ── View Complaint ──
+function viewBMCComplaint(id, title, desc, img, voice, status, residentName, ward) {
+  document.getElementById('bmcViewTitle').innerHTML = '<i class="bi bi-megaphone-fill me-2"></i>' + title;
+  let statusBadge = `<span class="badge ${status==='resolved'?'bg-success':status==='in_progress'?'bg-primary':'bg-warning text-dark'}">${status.replace('_',' ')}</span>`;
+  let html = `
+    <div class="row g-2 mb-3">
+      <div class="col-auto"><span class="badge bg-light text-dark border"><i class="bi bi-person me-1"></i>${residentName}</span></div>
+      <div class="col-auto"><span class="badge bg-light text-dark border"><i class="bi bi-geo-alt me-1"></i>${ward}</span></div>
+      <div class="col-auto">${statusBadge}</div>
+    </div>
+    <p class="text-dark lh-lg">${desc}</p>`;
+  if (img) html += `<div class="mb-3"><label class="fw-semibold small mb-1"><i class="bi bi-camera me-1"></i>Photo Evidence</label><br><img src="/uploads/${img}" class="img-fluid rounded-3 shadow-sm" style="max-height:250px" /></div>`;
+  if (voice) html += `<div class="mb-3"><label class="fw-semibold small mb-1"><i class="bi bi-mic-fill me-1"></i>Voice Complaint</label><br><audio controls src="/uploads/${voice}" class="w-100"></audio></div>`;
+
+  fetch(`/api/complaint/${id}/responses`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.length > 0) {
+        html += `<hr><h6 class="fw-bold"><i class="bi bi-chat-dots me-1"></i>Response History</h6>`;
+        data.forEach(resp => {
+          html += `<div class="response-bubble bg-success bg-opacity-10 rounded-3 p-3 mb-2 border-start border-3 border-success">
+            <div class="d-flex justify-content-between"><strong class="small">${resp.responder_name}</strong><small class="text-muted">${resp.created.substring(0,10)}</small></div>
+            <p class="mb-1 small">${resp.message}</p>`;
+          if (resp.media_type==='image') html += `<img src="/uploads/${resp.media_path}" class="img-thumbnail" style="max-height:100px">`;
+          else if (resp.media_type==='video') html += `<video controls src="/uploads/${resp.media_path}" class="w-100 rounded-3 mt-1" style="max-height:150px"></video>`;
+          else if (resp.media_type==='audio') html += `<audio controls src="/uploads/${resp.media_path}" class="w-100 mt-1"></audio>`;
+          html += `</div>`;
+        });
+      }
+      document.getElementById('bmcViewBody').innerHTML = html;
+      document.getElementById('bmcViewRespondBtn').onclick = () => {
+        bootstrap.Modal.getInstance(document.getElementById('bmcViewModal')).hide();
+        openRespondModal(id, title);
+      };
+      new bootstrap.Modal(document.getElementById('bmcViewModal')).show();
+    });
+}
+
+// ── Respond Modal ──
+function openRespondModal(cid, title) {
+  document.getElementById('respondTitle').innerText = title;
+  document.getElementById('respondForm').action = `/complaint/${cid}/respond`;
+  new bootstrap.Modal(document.getElementById('respondModal')).show();
+}
+
+// ── Meeting Link Toggle ──
+function toggleMeetingLink() {
+  const mode = document.getElementById('meetingMode').value;
+  document.getElementById('meetingLinkDiv').style.display = mode === 'online' ? 'block' : 'none';
+}
+
+// ── BMC Media Preview ──
+function previewBMCMedia(input) {
+  const preview = document.getElementById('bmcMediaPreview');
+  if (!input.files[0]) { preview.innerHTML = ''; return; }
+  const file = input.files[0];
+  const url  = URL.createObjectURL(file);
+  const type = file.type.split('/')[0];
+  if (type === 'image')      preview.innerHTML = `<img src="${url}" class="img-thumbnail rounded-3 mt-1" style="max-height:120px">`;
+  else if (type === 'video') preview.innerHTML = `<video src="${url}" controls class="w-100 rounded-3 mt-1" style="max-height:150px"></video>`;
+  else if (type === 'audio') preview.innerHTML = `<audio src="${url}" controls class="w-100 mt-1"></audio>`;
+}
+</script>
+{% endblock %}
