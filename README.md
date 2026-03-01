@@ -161,7 +161,7 @@ EcoSaksham/
 
 <div align="center">
 
-**Built with ❤️ for India's Street Food Vendors**
+**Built with ❤️ for India**
 
 | Name | GitHub | LinkedIn |
 |------|--------|----------|
