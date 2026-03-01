@@ -41,7 +41,9 @@
           {% for user in nearby %}
           <div class="user-card {% if loop.first %}active{% endif %}"
                id="ucard-{{ user.id }}"
-               onclick="openChat({{ user.id }}, {{ user.name|tojson }}, {{ user.role|tojson }})">
+               data-uid="{{ user.id }}"
+               data-name="{{ user.name|e }}"
+               data-role="{{ user.role|e }}">
             <div class="user-avatar" style="background:{{ ['#2e7d32','#1565c0','#6a1b9a','#e65100','#558b2f','#00838f'][loop.index0 % 6] }}">
               {{ user.name[0]|upper }}
             </div>
@@ -623,12 +625,28 @@ function escHtml(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
+// ── Delegated click on sidebar: works no matter which child is clicked ──
+document.getElementById("nearbyList").addEventListener("click", function(e) {
+  const card = e.target.closest(".user-card");
+  if (!card) return;
+  const uid  = parseInt(card.dataset.uid, 10);
+  const name = card.dataset.name;
+  const role = card.dataset.role;
+  openChat(uid, name, role);
+});
+
 // ── Auto-open first user on desktop ──
 window.addEventListener("DOMContentLoaded", () => {
   {% if nearby %}
   if (window.innerWidth >= 768) {
-    const firstUser = {{ nearby[0]|tojson if nearby else 'null' }};
-    if (firstUser) openChat(firstUser.id, firstUser.name, firstUser.role);
+    const firstCard = document.querySelector(".user-card[data-uid]");
+    if (firstCard) {
+      openChat(
+        parseInt(firstCard.dataset.uid, 10),
+        firstCard.dataset.name,
+        firstCard.dataset.role
+      );
+    }
   }
   {% endif %}
 });
