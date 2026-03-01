@@ -169,9 +169,10 @@ def init_db():
     existing = db.execute("SELECT COUNT(*) as cnt FROM users").fetchone()["cnt"]
     if existing == 0:
         demo_users = [
-            ("Priya Sharma",  "resident@demo.com", "demo123", "resident", 120, "Ward 5", "9876543210"),
-            ("Raj Kumar",     "bmc@demo.com",      "demo123", "bmc",      0,   "Ward 5", "9876543211"),
-            ("Anjali Mehta",  "ngo@demo.com",      "demo123", "ngo",      0,   "All",    "9876543212"),
+            ("Priya Sharma",       "resident@demo.com",          "demo123",    "resident", 120, "Ward 5", "9876543210"),
+            ("Raj Kumar",          "bmc@demo.com",               "demo123",    "bmc",      0,   "Ward 5", "9876543211"),
+            ("Anjali Mehta",       "ngo@demo.com",               "demo123",    "ngo",      0,   "All",    "9876543212"),
+            ("Karthik Janardhan",  "karthikjanardhan5@gmail.com","karthik2005","resident", 0,   "Ward 1", ""),
         ]
         for u in demo_users:
             db.execute(
