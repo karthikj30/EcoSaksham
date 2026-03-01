@@ -361,6 +361,7 @@ socket.on("connect", () => {
 });
 
 socket.on("dm_message", data => {
+  try {
   // Dedup: personal room + DM room both fire this event for the sender
   if (seenMsgIds.has(data.id)) return;
   seenMsgIds.add(data.id);
@@ -382,6 +383,7 @@ socket.on("dm_message", data => {
       badge.textContent = (parseInt(badge.textContent) || 0) + 1;
     }
   }
+  } catch(e) { console.error("dm_message handler error:", e, data); }
 });
 
 // ── Join private DM room ──
@@ -393,9 +395,9 @@ function joinDMRoom(peerId) {
 
 // ── Open chat with a user ──
 function openChat(peerId, peerName, peerRole) {
-  // If already on this chat, do nothing
-  if (currentPeer && currentPeer.id == peerId) return;
+  peerId = parseInt(peerId, 10);  // ensure numeric, never string
 
+  // Update current peer
   currentPeer = { id: peerId, name: peerName, role: peerRole };
   oldestMsgId = 999999999;
 
@@ -415,20 +417,19 @@ function openChat(peerId, peerName, peerRole) {
 
   // Show chat panel, hide empty state
   document.getElementById("emptyState").classList.add("d-none");
+  document.getElementById("emptyState").style.display = "none";
   const activeArea = document.getElementById("activeChatArea");
   activeArea.classList.remove("d-none");
   activeArea.style.display = "flex";
 
   // Clear feed immediately so stale messages don't linger
-  const feed = document.getElementById("chatFeed");
-  feed.innerHTML = "";
+  document.getElementById("chatFeed").innerHTML = "";
 
-  // Join the socket room first, then load history
+  // Leave old room and join new one
   joinDMRoom(peerId);
 
-  // Capture peer at the time of the click to guard against race conditions
-  const targetPeerId = peerId;
-  loadHistory(targetPeerId, 999999999, true);
+  // Load history, guard against in-flight responses from previous peer
+  loadHistory(peerId, 999999999, true);
 
   // Mobile: hide sidebar
   if (window.innerWidth < 768) {
@@ -514,6 +515,7 @@ document.querySelectorAll(".quick-emoji").forEach(btn => {
 
 // ── Append bubble (bottom) ──
 function appendBubble(data) {
+  try {
   const isMe = data.sender_id == MY_UID;
   const feed = document.getElementById("chatFeed");
 
@@ -527,14 +529,14 @@ function appendBubble(data) {
 
   const avatarEl = document.createElement("div");
   avatarEl.className = "bub-avatar";
-  avatarEl.textContent = data.sender_name[0].toUpperCase();
+  avatarEl.textContent = (data.sender_name || "?")[0].toUpperCase();
 
   const bodyEl = document.createElement("div");
   bodyEl.className = "bub-body";
 
   if (!isMe) {
-    bodyEl.innerHTML = `<div class="bub-meta">${escHtml(data.sender_name)}
-      <span class="badge role-pill role-${data.sender_role} ms-1">${data.sender_role.toUpperCase()}</span></div>`;
+    bodyEl.innerHTML = `<div class="bub-meta">${escHtml(data.sender_name || "")}
+      <span class="badge role-pill role-${data.sender_role} ms-1">${(data.sender_role || "").toUpperCase()}</span></div>`;
   }
 
   const textEl = document.createElement("div");
@@ -552,10 +554,12 @@ function appendBubble(data) {
   else       { row.appendChild(avatarEl); row.appendChild(bodyEl); }
 
   feed.appendChild(row);
+  } catch(e) { console.error("appendBubble error:", e, data); }
 }
 
 // ── Prepend bubble (top – for load older) ──
 function prependBubble(data) {
+  try {
   const isMe = data.sender_id == MY_UID;
   const feed = document.getElementById("chatFeed");
 
@@ -565,14 +569,14 @@ function prependBubble(data) {
 
   const avatarEl = document.createElement("div");
   avatarEl.className = "bub-avatar";
-  avatarEl.textContent = data.sender_name[0].toUpperCase();
+  avatarEl.textContent = (data.sender_name || "?")[0].toUpperCase();
 
   const bodyEl = document.createElement("div");
   bodyEl.className = "bub-body";
 
   if (!isMe) {
-    bodyEl.innerHTML = `<div class="bub-meta">${escHtml(data.sender_name)}
-      <span class="badge role-pill role-${data.sender_role} ms-1">${data.sender_role.toUpperCase()}</span></div>`;
+    bodyEl.innerHTML = `<div class="bub-meta">${escHtml(data.sender_name || "")}
+      <span class="badge role-pill role-${data.sender_role} ms-1">${(data.sender_role || "").toUpperCase()}</span></div>`;
   }
 
   const textEl = document.createElement("div");
@@ -590,6 +594,7 @@ function prependBubble(data) {
   else       { row.appendChild(avatarEl); row.appendChild(bodyEl); }
 
   feed.insertBefore(row, feed.firstChild);
+  } catch(e) { console.error("prependBubble error:", e, data); }
 }
 
 // ── Scroll to bottom ──
