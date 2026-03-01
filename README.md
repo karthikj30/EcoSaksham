@@ -22,4 +22,5 @@ python app.py
 - NGO: oversight, ward stats, impact reports, forum monitoring, schedule meetings
 
 ## APK
-See `APK_BUILD_GUIDE.md` — PWA install (easiest) or TWA/Bubblewrap for real APK.
+- Ready Android project: `android-app/` (WebView wrapper)
+- Full instructions: `APK_BUILD_GUIDE.md`

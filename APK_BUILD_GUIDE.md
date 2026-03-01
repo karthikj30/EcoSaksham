@@ -1,7 +1,51 @@
 # EcoSaksham APK Build Guide
 # ═══════════════════════════════════════════════════════════════════
 
-## Option A — PWA (Recommended — Easiest)
+## Option A — Native Android WebView APK (Now Included in Repo)
+
+This repo now includes a ready Android project in `android-app/`.
+It wraps your deployed EcoSaksham website inside a WebView and supports:
+- login/forms
+- image/file upload
+- camera/microphone permission prompts
+
+### Prerequisites
+- Android Studio (latest stable)
+- JDK 17 (Android Studio usually bundles this)
+
+### Step 1 — Set your deployed website URL
+In `android-app/app/build.gradle`, update this value:
+
+```gradle
+def websiteUrl = project.findProperty("ECOSAKSHAM_URL") ?: "https://your-deployed-url.com/"
+```
+
+Or pass it during build:
+
+```bash
+cd android-app
+./gradlew assembleRelease -PECOSAKSHAM_URL=https://your-domain.com/
+```
+
+### Step 2 — Build APK
+
+```bash
+cd android-app
+./gradlew assembleDebug
+```
+
+Debug APK output:
+`android-app/app/build/outputs/apk/debug/app-debug.apk`
+
+### Step 3 — Release APK (signed)
+Use Android Studio:
+1. Open `android-app/`
+2. Build → Generate Signed Bundle / APK
+3. Choose APK and your keystore
+
+---
+
+## Option B — PWA (Recommended — Easiest without APK)
 
 EcoSaksham is a full Progressive Web App (PWA).
 On Android, users can install it directly from Chrome:
@@ -14,7 +58,7 @@ The service worker caches the app for offline use.
 
 ---
 
-## Option B — Trusted Web Activity (TWA) → Real APK
+## Option C — Trusted Web Activity (TWA) → Real APK
 
 This converts your hosted PWA into a signed APK for the Play Store.
 
@@ -57,7 +101,7 @@ adb install app-release-signed.apk
 
 ---
 
-## Option C — WebView APK (Android Studio)
+## Option D — Manual WebView APK (from scratch in Android Studio)
 
 1. Create a new Empty Activity project in Android Studio
 2. Add internet permission to `AndroidManifest.xml`:
