@@ -394,6 +394,12 @@ def index():
 
     user = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
 
+    meetings = db.execute(
+        """SELECT m.*, u.name as organizer_name FROM meetings m
+           JOIN users u ON m.organizer_id=u.id
+           ORDER BY m.meeting_date DESC LIMIT 10"""
+    ).fetchall()
+
     return render_template(
         "index.html",
         complaints=complaints,
@@ -403,6 +409,7 @@ def index():
         notifications=notifications,
         unread=unread,
         user=user,
+        meetings=meetings,
     )
 
 @app.route("/complaint/new", methods=["POST"])

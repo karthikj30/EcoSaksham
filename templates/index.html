@@ -266,9 +266,78 @@
           <button class="btn btn-outline-secondary rounded-3" data-bs-toggle="modal" data-bs-target="#forumModal"><i class="bi bi-chat-left-text me-2"></i>Post to Forum</button>
         </div>
       </div>
-    </div>
-  </div>
-</div>
+
+      <!-- Upcoming Meetings -->
+      <div class="dash-card rounded-4 mb-4">
+        <div class="dash-card-header d-flex align-items-center justify-content-between">
+          <span><i class="bi bi-calendar-event-fill text-info me-2"></i>Upcoming Meetings</span>
+          <span class="badge bg-info rounded-pill">{{ meetings|length }}</span>
+        </div>
+        <div class="p-3">
+          {% if meetings %}
+            {% for m in meetings %}
+            {% set is_online = m.mode == 'online' %}
+            {% set meeting_dt = m.meeting_date ~ ' ' ~ m.meeting_time %}
+            <div class="meeting-res-card rounded-4 mb-3 overflow-hidden border"
+                 style="border-color:{% if is_online %}#0dcaf0{% else %}#198754{% endif %}!important">
+              <!-- Colour header strip -->
+              <div class="px-3 py-2 d-flex align-items-center justify-content-between"
+                   style="background:{% if is_online %}#e3f8ff{% else %}#e8f5e9{% endif %}">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge rounded-pill fw-semibold"
+                        style="background:{% if is_online %}#0dcaf0{% else %}#198754{% endif %};font-size:0.68rem">
+                    <i class="bi bi-{% if is_online %}camera-video-fill{% else %}geo-alt-fill{% endif %} me-1"></i>
+                    {{ m.mode|title }}
+                  </span>
+                  <span class="fw-semibold small text-dark" style="font-size:0.82rem">{{ m.title }}</span>
+                </div>
+              </div>
+              <!-- Body -->
+              <div class="px-3 py-2">
+                {% if m.description %}
+                <p class="text-muted mb-2" style="font-size:0.77rem;line-height:1.4">{{ m.description[:100] }}{% if m.description|length > 100 %}…{% endif %}</p>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2 mb-2" style="font-size:0.75rem">
+                  <span class="text-secondary"><i class="bi bi-calendar3 me-1 text-info"></i>{{ m.meeting_date }}</span>
+                  <span class="text-secondary"><i class="bi bi-clock me-1 text-warning"></i>{{ m.meeting_time }}</span>
+                  {% if m.location %}
+                  <span class="text-secondary"><i class="bi bi-geo-alt me-1 text-danger"></i>{{ m.location }}</span>
+                  {% endif %}
+                </div>
+                <div class="d-flex align-items-center justify-content-between">
+                  <small class="text-muted"><i class="bi bi-person-fill me-1"></i>{{ m.organizer_name }}</small>
+                  {% if is_online and m.link %}
+                  <a href="{{ m.link }}" target="_blank" rel="noopener"
+                     class="btn btn-sm rounded-pill fw-semibold px-3"
+                     style="background:#0dcaf0;color:#000;font-size:0.75rem">
+                    <i class="bi bi-camera-video-fill me-1"></i>Join Online
+                  </a>
+                  {% elif not is_online %}
+                  <button class="btn btn-sm btn-outline-success rounded-pill fw-semibold px-3"
+                          style="font-size:0.75rem"
+                          onclick="showOfflineMeetingDetails('{{ m.title }}','{{ m.meeting_date }}','{{ m.meeting_time }}','{{ m.location }}','{{ m.description }}','{{ m.organizer_name }}')">
+                    <i class="bi bi-geo-alt-fill me-1"></i>View Details
+                  </button>
+                  {% else %}
+                  <span class="badge bg-secondary rounded-pill" style="font-size:0.68rem">Link TBD</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+          <div class="text-center py-4">
+            <i class="bi bi-calendar-x text-muted fs-1 d-block mb-2"></i>
+            <p class="text-muted small mb-0">No meetings scheduled yet.</p>
+            <small class="text-muted">BMC/NGO will notify you when a meeting is set.</small>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+    </div><!-- /RIGHT COLUMN -->
+  </div><!-- /row -->
+</div><!-- /container-fluid -->
 
 <!-- MODALS -->
 
@@ -396,6 +465,75 @@
 </div>
 
 <!-- Voice Assistant Modal -->
+<div class="modal fade" id="voiceAssistantModal" tabindex="-1">
+
+<!-- Offline Meeting Details Modal -->
+<div class="modal fade" id="offlineMeetingModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header rounded-top-4" style="background:linear-gradient(135deg,#2e7d32,#43a047)">
+        <h5 class="modal-title text-white"><i class="bi bi-geo-alt-fill me-2"></i>Meeting Details</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <h6 class="fw-bold text-success mb-3" id="omTitle"></h6>
+        <div class="row g-3">
+          <div class="col-6">
+            <div class="p-3 rounded-3 text-center" style="background:#e8f5e9">
+              <i class="bi bi-calendar3 text-success fs-4 d-block mb-1"></i>
+              <div class="fw-semibold" id="omDate" style="font-size:0.9rem"></div>
+              <small class="text-muted">Date</small>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-3 rounded-3 text-center" style="background:#fff8e1">
+              <i class="bi bi-clock-fill text-warning fs-4 d-block mb-1"></i>
+              <div class="fw-semibold" id="omTime" style="font-size:0.9rem"></div>
+              <small class="text-muted">Time</small>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="p-3 rounded-3" style="background:#fce4ec">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-geo-alt-fill text-danger"></i>
+                <span class="fw-semibold small">Venue / Location</span>
+              </div>
+              <div id="omLocation" class="text-dark" style="font-size:0.9rem"></div>
+            </div>
+          </div>
+          <div class="col-12" id="omDescBlock" style="display:none">
+            <div class="p-3 rounded-3" style="background:#f3e5f5">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-card-text text-purple"></i>
+                <span class="fw-semibold small">Description / Agenda</span>
+              </div>
+              <div id="omDesc" class="text-dark small"></div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="p-2 rounded-3 d-flex align-items-center gap-2" style="background:#e3f2fd">
+              <i class="bi bi-person-fill text-primary"></i>
+              <span class="small text-muted">Organised by: </span>
+              <span class="fw-semibold small" id="omOrganizer"></span>
+            </div>
+          </div>
+        </div>
+        <div class="alert alert-success rounded-3 mt-3 mb-0 py-2 small" style="font-size:0.8rem">
+          <i class="bi bi-info-circle-fill me-2"></i>This is an <strong>offline (in-person)</strong> meeting. Please attend at the venue on time.
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-success rounded-pill px-4"
+          onclick="addToCalendar()">
+          <i class="bi bi-calendar-plus me-1"></i>Add to Calendar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Voice Assistant Modal (re-opened) -->
 <div class="modal fade" id="voiceAssistantModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 rounded-4 shadow-lg">
@@ -532,6 +670,38 @@ function filterMyComplaints() {
   document.querySelectorAll('.complaint-row-res').forEach(row => {
     row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
   });
+}
+
+// ── Offline Meeting Details ──
+let _omData = {};
+function showOfflineMeetingDetails(title, date, time, location, desc, organizer) {
+  _omData = { title, date, time, location, desc };
+  document.getElementById('omTitle').innerText = title;
+  document.getElementById('omDate').innerText  = date;
+  document.getElementById('omTime').innerText  = time;
+  document.getElementById('omLocation').innerText = location || 'Venue not specified';
+  document.getElementById('omOrganizer').innerText = organizer;
+  const descBlock = document.getElementById('omDescBlock');
+  if (desc && desc.trim()) {
+    document.getElementById('omDesc').innerText = desc;
+    descBlock.style.display = '';
+  } else {
+    descBlock.style.display = 'none';
+  }
+  new bootstrap.Modal(document.getElementById('offlineMeetingModal')).show();
+}
+
+function addToCalendar() {
+  const { title, date, time, location, desc } = _omData;
+  // Build Google Calendar URL
+  const startDT = (date + 'T' + (time || '09:00')).replace(/[-:]/g, '');
+  const endDT   = startDT.slice(0, 13) + '00' + '00'; // same time + rough end
+  const url = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+    + '&text=' + encodeURIComponent('EcoSaksham: ' + title)
+    + '&dates=' + startDT.slice(0,15) + '/' + endDT.slice(0,15)
+    + '&details=' + encodeURIComponent(desc || 'Community Meeting')
+    + '&location=' + encodeURIComponent(location || '');
+  window.open(url, '_blank');
 }
 </script>
 {% endblock %}
