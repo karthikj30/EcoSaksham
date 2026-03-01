@@ -792,10 +792,12 @@ def too_large(e):
 
 # ─────────────────────────── Entry Point ───────────────────────────
 
+# Ensure DB is initialised regardless of how the app is launched (gunicorn / direct)
+init_db()
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5000)
     args, _ = parser.parse_known_args()
-    init_db()
     app.run(debug=True, host="0.0.0.0", port=args.port)
