@@ -17,18 +17,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
   <!-- Custom CSS -->
   <link rel="stylesheet" href="/static/css/style.css" />
-  <!-- Leaflet CSS (used by complaint heatmap) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <style>
     /* ── Landing-specific overrides ── */
     body { background: #f5f9f5; font-family: 'Poppins', sans-serif; }
-
-    /* Leaflet map — must NOT be clipped by overflow:hidden ancestors */
-    #landComplaintHeatmap { overflow: visible !important; }
-    #landComplaintHeatmap .leaflet-pane,
-    #landComplaintHeatmap .leaflet-tile-container,
-    #landComplaintHeatmap .leaflet-tile { overflow: visible !important; }
 
     /* ══ NAVBAR ══ */
     .land-nav {
@@ -632,58 +626,57 @@
 </section>
 
 <!-- ══ LIVE COMPLAINT HEATMAP ══ -->
-<section class="py-5" id="heatmap-section" style="padding: 5rem 0 !important; background:#fff;">
+<section id="heatmap-section" style="padding:5rem 0;background:#fff;">
   <div class="container px-3 px-md-4">
     <div class="text-center mb-4 fade-up">
       <div class="section-label">Community Insights</div>
       <h2 class="section-title">Live Complaint <span class="green">Spot Map</span></h2>
       <p class="text-muted mx-auto" style="max-width:540px;font-size:0.95rem">
-        See where waste issues are being reported across your city in real time.
+        See where waste issues are being reported across Mumbai in real time.
         Hotter areas mean more active complaints.
       </p>
     </div>
 
-    <div class="fade-up" style="border-radius:18px;box-shadow:0 8px 40px rgba(46,125,50,0.12);border:1.5px solid #c8e6c9">
-      <!-- Map Toolbar -->
+    <div class="fade-up">
+      <!-- Toolbar — plain div, NO border-radius that would force overflow:hidden -->
       <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2"
-           style="background:#f1f8e9;border-bottom:1px solid #c8e6c9;border-radius:16px 16px 0 0">
+           style="background:#f1f8e9;border:1.5px solid #c8e6c9;border-bottom:none;border-radius:16px 16px 0 0">
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <span class="fw-semibold" style="font-size:0.88rem;color:#2e7d32"><i class="bi bi-map-fill me-1"></i>Complaint Heatmap</span>
-          <span class="badge bg-success rounded-pill" style="font-size:0.68rem" id="landHmBadge">Live</span>
+          <span class="badge bg-success rounded-pill" style="font-size:0.68rem">Live</span>
           <span class="text-muted" style="font-size:0.75rem" id="landHmCount">Loading…</span>
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
-          <!-- Status filter -->
           <div class="btn-group btn-group-sm" id="landHmFilterGroup">
-            <button class="btn btn-outline-secondary active rounded-start-pill" style="font-size:0.75rem" data-filter="all" onclick="landFilterHm('all',this)">All</button>
-            <button class="btn btn-outline-danger" style="font-size:0.75rem" data-filter="pending" onclick="landFilterHm('pending',this)">Pending</button>
-            <button class="btn btn-outline-warning" style="font-size:0.75rem" data-filter="in_progress" onclick="landFilterHm('in_progress',this)">In Progress</button>
-            <button class="btn btn-outline-success rounded-end-pill" style="font-size:0.75rem" data-filter="resolved" onclick="landFilterHm('resolved',this)">Resolved</button>
+            <button class="btn btn-outline-secondary active rounded-start-pill" style="font-size:0.75rem" onclick="landFilterHm('all',this)">All</button>
+            <button class="btn btn-outline-danger" style="font-size:0.75rem" onclick="landFilterHm('pending',this)">Pending</button>
+            <button class="btn btn-outline-warning" style="font-size:0.75rem" onclick="landFilterHm('in_progress',this)">In Progress</button>
+            <button class="btn btn-outline-success rounded-end-pill" style="font-size:0.75rem" onclick="landFilterHm('resolved',this)">Resolved</button>
           </div>
-          <!-- View toggle -->
           <div class="btn-group btn-group-sm">
-            <button class="btn btn-outline-secondary active rounded-start-pill" style="font-size:0.75rem" id="landHmHeatBtn" onclick="landSetView('heat',this)"><i class="bi bi-fire me-1"></i>Heat</button>
-            <button class="btn btn-outline-secondary rounded-end-pill" style="font-size:0.75rem" id="landHmPinBtn" onclick="landSetView('pins',this)"><i class="bi bi-geo-alt-fill me-1"></i>Pins</button>
+            <button class="btn btn-outline-secondary active rounded-start-pill" style="font-size:0.75rem" id="landHmHeatBtn" onclick="landSetView('heat',this)">🔥 Heat</button>
+            <button class="btn btn-outline-secondary rounded-end-pill" style="font-size:0.75rem" id="landHmPinBtn" onclick="landSetView('pins',this)">📍 Pins</button>
           </div>
         </div>
       </div>
 
       <!-- Legend row -->
       <div class="d-flex gap-3 flex-wrap align-items-center px-3 py-2"
-           style="background:#fafffe;border-bottom:1px solid #e8f5e9;font-size:0.75rem">
-        <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#e53935;vertical-align:middle;margin-right:4px"></span>Pending</span>
-        <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#fb8c00;vertical-align:middle;margin-right:4px"></span>In Progress</span>
-        <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#43a047;vertical-align:middle;margin-right:4px"></span>Resolved</span>
-        <span class="ms-auto text-muted">Heatmap gradient: 🟢 low → 🟠 medium → 🔴 high density</span>
+           style="background:#fafffe;border:1.5px solid #c8e6c9;border-top:none;border-bottom:none;font-size:0.75rem">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e53935;margin-right:4px;vertical-align:middle"></span>Pending</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#fb8c00;margin-right:4px;vertical-align:middle"></span>In Progress</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#43a047;margin-right:4px;vertical-align:middle"></span>Resolved</span>
+        <span class="ms-auto text-muted">Gradient: 🟢 low → 🟠 medium → 🔴 high</span>
       </div>
 
-      <!-- Map -->
-      <div id="landComplaintHeatmap" style="height:420px;background:#e8f5e9;position:relative;z-index:0"></div>
+      <!-- THE MAP — no overflow:hidden, no border-radius, explicit width/height -->
+      <div id="landComplaintHeatmap"
+           style="width:100%;height:460px;border-left:1.5px solid #c8e6c9;border-right:1.5px solid #c8e6c9;display:block;"></div>
 
       <!-- Footer -->
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-2"
-           style="background:#f1f8e9;font-size:0.75rem;color:#78909c;border-radius:0 0 16px 16px">
-        <span><i class="bi bi-info-circle me-1"></i>Map shows complaints with GPS coordinates. Sign up to add yours!</span>
+           style="background:#f1f8e9;border:1.5px solid #c8e6c9;border-top:none;border-radius:0 0 16px 16px;font-size:0.75rem;color:#78909c">
+        <span><i class="bi bi-info-circle me-1"></i>Map shows GPS-tagged complaints. Sign up to add yours!</span>
         <a href="/register" class="btn btn-sm btn-success rounded-pill px-3" style="font-size:0.75rem">
           <i class="bi bi-person-plus me-1"></i>Join &amp; Report
         </a>
@@ -964,86 +957,128 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <!-- Leaflet + Heatmap for Landing Page -->
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN/WLs=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script>
-var _landMap = null, _landHeat = null, _landPins = null;
-var _landPts = [], _landFilter = 'all', _landView = 'heat';
-var SC = { pending: '#e53935', in_progress: '#fb8c00', resolved: '#43a047' };
-var SE = { pending: '🔴', in_progress: '🟠', resolved: '🟢' };
+(function () {
+  var map = null, heat = null, pins = null;
+  var allPts = [], curFilter = 'all', curView = 'heat';
+  var COLOR = { pending: '#e53935', in_progress: '#fb8c00', resolved: '#43a047' };
+  var EMOJI = { pending: '🔴', in_progress: '🟠', resolved: '🟢' };
 
-function _landMkIcon(status) {
-  var c = SC[status] || '#757575';
-  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="34" viewBox="0 0 26 36">'
-    + '<path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 23 13 23S26 22.75 26 13C26 5.82 20.18 0 13 0z" fill="' + c + '" stroke="white" stroke-width="2"/>'
-    + '<circle cx="13" cy="13" r="5" fill="white"/></svg>';
-  return L.divIcon({ html: svg, iconSize: [24, 34], iconAnchor: [12, 34], popupAnchor: [0, -34], className: '' });
-}
-
-function _landEsc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
-
-function _landRender() {
-  if (!_landMap) return;
-  var pts = _landFilter === 'all' ? _landPts : _landPts.filter(function(p){ return p.status === _landFilter; });
-  var lbl = document.getElementById('landHmCount');
-  if (lbl) lbl.textContent = pts.length + ' complaint' + (pts.length !== 1 ? 's' : '') + ' plotted';
-  if (_landHeat) { _landMap.removeLayer(_landHeat); _landHeat = null; }
-  _landPins.clearLayers();
-  if (!pts.length) { if (lbl) lbl.textContent = 'No GPS complaints match this filter'; return; }
-  if (_landView === 'heat') {
-    var hd = pts.map(function(p){ return [p.latitude, p.longitude, p.status==='pending'?1:p.status==='in_progress'?0.6:0.3]; });
-    _landHeat = L.heatLayer(hd, { radius: 30, blur: 20, maxZoom: 17, gradient: { 0.2:'#43a047', 0.5:'#fb8c00', 0.8:'#ef5350', 1.0:'#b71c1c' } }).addTo(_landMap);
-  } else {
-    pts.forEach(function(p){
-      L.marker([p.latitude, p.longitude], { icon: _landMkIcon(p.status) })
-        .bindPopup('<b>' + (SE[p.status]||'📍') + ' ' + _landEsc(p.title) + '</b><br><small>' + _landEsc(p.ward||'') + ' · ' + _landEsc(p.category||'') + '</small>')
-        .addTo(_landPins);
+  function mkIcon(st) {
+    var c = COLOR[st] || '#757575';
+    return L.divIcon({
+      className: '',
+      iconSize: [28, 38], iconAnchor: [14, 38], popupAnchor: [0, -40],
+      html: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="0 0 28 38">'
+          + '<path d="M14 0C6.27 0 0 6.27 0 14c0 10.5 14 24 14 24S28 24.5 28 14C28 6.27 21.73 0 14 0z"'
+          + ' fill="' + c + '" stroke="#fff" stroke-width="2"/>'
+          + '<circle cx="14" cy="14" r="5" fill="#fff"/></svg>'
     });
   }
-}
 
-function _landInitMap() {
-  if (_landMap) return;
-  var el = document.getElementById('landComplaintHeatmap');
-  if (!el) return;
-  _landMap = L.map('landComplaintHeatmap', { zoomControl: true }).setView([19.2334, 72.8595], 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19
-  }).addTo(_landMap);
-  _landPins = L.layerGroup().addTo(_landMap);
-  // Multiple invalidateSize calls to handle layout shifts
-  _landMap.invalidateSize();
-  setTimeout(function(){ if(_landMap) _landMap.invalidateSize(); }, 100);
-  setTimeout(function(){ if(_landMap) _landMap.invalidateSize(); }, 500);
-  setTimeout(function(){ if(_landMap) _landMap.invalidateSize(); }, 1000);
-  fetch('/api/complaints/heatmap')
-    .then(function(r){ return r.json(); })
-    .then(function(d){ _landPts = d.points || []; _landRender(); })
-    .catch(function(){ var l=document.getElementById('landHmCount'); if(l) l.textContent='Map unavailable'; });
-}
+  function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 
-window.landFilterHm = function(f, btn) {
-  _landFilter = f;
-  document.querySelectorAll('#landHmFilterGroup button').forEach(function(b){ b.classList.remove('active'); });
-  btn.classList.add('active');
-  _landRender();
-};
-window.landSetView = function(v, btn) {
-  _landView = v;
-  var hb = document.getElementById('landHmHeatBtn'), pb = document.getElementById('landHmPinBtn');
-  if(hb) hb.classList.toggle('active', v==='heat');
-  if(pb) pb.classList.toggle('active', v==='pins');
-  _landRender();
-};
+  function render() {
+    if (!map) return;
+    var pts = curFilter === 'all' ? allPts : allPts.filter(function (p) { return p.status === curFilter; });
+    var lbl = document.getElementById('landHmCount');
+    if (lbl) lbl.textContent = pts.length + ' complaint' + (pts.length !== 1 ? 's' : '') + ' shown';
+    if (heat) { map.removeLayer(heat); heat = null; }
+    pins.clearLayers();
+    if (!pts.length) { if (lbl) lbl.textContent = 'No complaints match filter'; return; }
+    if (curView === 'heat') {
+      var hd = pts.map(function (p) {
+        return [p.latitude, p.longitude, p.status === 'pending' ? 1.0 : p.status === 'in_progress' ? 0.65 : 0.35];
+      });
+      heat = L.heatLayer(hd, {
+        radius: 35, blur: 25, maxZoom: 16,
+        gradient: { 0.2: '#66bb6a', 0.45: '#ffb300', 0.7: '#ef5350', 1.0: '#b71c1c' }
+      }).addTo(map);
+    } else {
+      pts.forEach(function (p) {
+        L.marker([p.latitude, p.longitude], { icon: mkIcon(p.status) })
+          .bindPopup(
+            '<div style="min-width:160px">'
+            + '<b>' + (EMOJI[p.status] || '📍') + ' ' + esc(p.title) + '</b><br>'
+            + '<small style="color:#546e7a">' + esc(p.ward) + ' · ' + esc(p.category) + '</small><br>'
+            + '<span style="font-size:0.75rem;color:' + (COLOR[p.status] || '#888') + '">' + esc(p.status).replace('_', ' ') + '</span>'
+            + '</div>'
+          )
+          .addTo(pins);
+      });
+    }
+  }
 
-// Init on window load — guaranteed DOM + styles ready
-window.addEventListener('load', function() {
-  _landInitMap();
-  // Second invalidateSize after fonts/images settle
-  setTimeout(function(){ if(_landMap) _landMap.invalidateSize(); }, 500);
-});
+  function initMap() {
+    var el = document.getElementById('landComplaintHeatmap');
+    if (!el || map) return;
+
+    /* Force explicit pixel size so Leaflet never sees 0×0 */
+    el.style.height = '460px';
+
+    map = L.map(el, { zoomControl: true, scrollWheelZoom: false });
+    map.setView([19.2334, 72.8595], 13);   /* Borivali East, Mumbai */
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19
+    }).addTo(map);
+
+    pins = L.layerGroup().addTo(map);
+
+    /* Repeated invalidateSize to survive CSS animation / font-loading reflow */
+    [0, 50, 200, 500, 1200].forEach(function (ms) {
+      setTimeout(function () { map && map.invalidateSize(); }, ms);
+    });
+
+    fetch('/api/complaints/heatmap')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        allPts = d.points || [];
+        render();
+        /* Zoom to data if we have points */
+        if (allPts.length) {
+          var lats = allPts.map(function(p){ return p.latitude; });
+          var lngs = allPts.map(function(p){ return p.longitude; });
+          var bounds = L.latLngBounds(
+            [Math.min.apply(null,lats)-0.005, Math.min.apply(null,lngs)-0.005],
+            [Math.max.apply(null,lats)+0.005, Math.max.apply(null,lngs)+0.005]
+          );
+          map.fitBounds(bounds, { maxZoom: 15 });
+        }
+      })
+      .catch(function () {
+        var l = document.getElementById('landHmCount');
+        if (l) l.textContent = 'Could not load data';
+      });
+  }
+
+  window.landFilterHm = function (f, btn) {
+    curFilter = f;
+    document.querySelectorAll('#landHmFilterGroup button').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    render();
+  };
+  window.landSetView = function (v, btn) {
+    curView = v;
+    var hb = document.getElementById('landHmHeatBtn'), pb = document.getElementById('landHmPinBtn');
+    if (hb) hb.classList.toggle('active', v === 'heat');
+    if (pb) pb.classList.toggle('active', v === 'pins');
+    render();
+  };
+
+  /* Use DOMContentLoaded — Leaflet only needs the div to exist, not images */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMap);
+  } else {
+    initMap();
+  }
+  /* Also fire on full load as backup */
+  window.addEventListener('load', function () { initMap(); map && map.invalidateSize(); });
+})();
+</script>
 </script>
 
 </body>

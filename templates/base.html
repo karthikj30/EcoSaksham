@@ -18,15 +18,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
   <!-- Custom CSS -->
   <link rel="stylesheet" href="/static/css/style.css" />
-  <!-- Leaflet CSS (used by complaint heatmap) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-  <style>
-    /* Leaflet maps must NOT be inside overflow:hidden containers — tiles are clipped */
-    #complaintHeatmap { overflow: visible !important; }
-    #complaintHeatmap .leaflet-pane,
-    #complaintHeatmap .leaflet-tile-container,
-    #complaintHeatmap .leaflet-tile { overflow: visible !important; }
-  </style>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
 
@@ -365,9 +358,8 @@ setTimeout(() => {
 }, 5000);
 </script>
 
-<!-- Leaflet JS + Heat plugin — must load BEFORE block scripts so map code can use L -->
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN/WLs=" crossorigin=""></script>
+<!-- Leaflet JS + Heat plugin — loaded before block scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 
 {% block scripts %}{% endblock %}
