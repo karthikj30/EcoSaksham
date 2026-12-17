@@ -17,6 +17,57 @@
 
 ---
 
+<!-- ARCH-OVERVIEW:START -->
+## 🏗️ Architecture at a Glance
+
+**Live app:** [ecosaksham.onrender.com](https://ecosaksham.onrender.com) (Render free tier, may take ~30 s to wake) · Android APK in `android-app/`
+
+### Architecture diagram
+
+```mermaid
+flowchart LR
+    R["Residents"] --> UI
+    W["BMC workers"] --> UI
+    N["NGOs"] --> UI
+    UI["Flask templates · Bootstrap 5<br/>Leaflet map · Chart.js<br/>Android WebView app"] --> APP["Flask app (app.py)<br/>role-based routes · REST APIs"]
+    APP --> DB[("SQLite<br/>complaints · responses · forum · scores · badges")]
+    APP --> UP[("uploads/<br/>photos · audio · video")]
+    APP <--> SIO["Flask-SocketIO<br/>community chat · live updates"]
+    APP --> PDF["ReportLab<br/>impact reports"]
+    APP --> VA["Voice assistant<br/>keyword FAQ matcher"]
+```
+
+### Basic workflow
+
+1. A **resident** files a complaint with a photo or voice note; GPS location is attached automatically.
+2. **BMC workers** see complaints for their ward, reply with photos, video or voice, and update the status. Residents rate the result.
+3. Workers earn points for quick resolution, attendance and good feedback, which feed a daily **scorecard**, badges and a leaderboard.
+4. **NGOs** monitor all wards on a map and charts, schedule meetings and generate PDF **impact reports**.
+5. A community forum, live chat (Socket.IO), learning modules and a voice assistant keep residents involved.
+
+### Tech stack
+
+| Layer | Technologies |
+|---|---|
+| Backend | Python, Flask, Flask-SocketIO, eventlet, Werkzeug, Gunicorn |
+| Database | SQLite |
+| Frontend | Jinja templates, Bootstrap 5, JavaScript, Leaflet (maps), Chart.js |
+| Reports | ReportLab (PDF) |
+| Mobile | Android WebView app |
+| Hosting | Render (`render.yaml`, `Procfile`) |
+
+### Algorithms
+
+| Technique | Purpose |
+|---|---|
+| **Weighted performance scoring** | Daily and weekly worker score = quick-resolution + attendance + feedback points |
+| **Gamification rules** | Points, daily badges, leaderboards and "top of the week" |
+| **Geo heat/spot map** | Plots complaint locations by ward |
+| **Keyword-matching assistant** | Answers waste questions (segregation, compost, plastic, e-waste) |
+
+No machine-learning model is used.
+<!-- ARCH-OVERVIEW:END -->
+
 ## 📋 Table of Contents
 
 - [✨ Features](#-features)
